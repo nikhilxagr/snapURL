@@ -25,9 +25,12 @@ function App() {
           toastOptions={{
             duration: 3000,
             style: {
-              background: "#13283f",
-              color: "#f5fbff",
-              border: "1px solid #2b4d66",
+              background: "#111827",
+              color: "#f5f7fa",
+              border: "1px solid rgba(255, 255, 255, 0.1)",
+              borderRadius: "10px",
+              fontSize: "14px",
+              padding: "10px 14px",
             },
           }}
         />
