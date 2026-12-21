@@ -4,9 +4,7 @@ import {
   ChevronDown,
   Link2,
   Lock,
-  Settings2,
-  Sparkles,
-  Type,
+  SlidersHorizontal,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -37,7 +35,7 @@ export default function CreateUrlForm({ onSuccess }) {
     try {
       new URL(normalizedUrl);
     } catch {
-      toast.error("Please enter a valid URL including http:// or https://");
+      toast.error("Enter a valid URL starting with http:// or https://");
       return;
     }
 
@@ -55,7 +53,7 @@ export default function CreateUrlForm({ onSuccess }) {
       };
 
       const response = await api.post("/short_url/create", payload);
-      toast.success("Short URL created");
+      toast.success("Short link created");
       onSuccess?.(response.data.data);
 
       setUrl("");
@@ -66,16 +64,16 @@ export default function CreateUrlForm({ onSuccess }) {
         const apiUrl =
           import.meta.env.VITE_API_URL || "http://localhost:3000/api";
         toast.error(
-          `Cannot reach backend at ${apiUrl}. Start backend and verify it is running.`,
+          `Cannot reach backend at ${apiUrl}. Verify the server is running.`,
         );
       } else if (error.response.status === 503) {
         toast.error(
           error.response.data?.message ||
-            "Database is unavailable. Check backend MongoDB connection.",
+            "Database is unavailable. Check the backend connection.",
         );
       } else {
         toast.error(
-          error.response?.data?.message || "Failed to create short URL",
+          error.response?.data?.message || "Failed to create short link",
         );
       }
     } finally {
@@ -84,95 +82,116 @@ export default function CreateUrlForm({ onSuccess }) {
   };
 
   return (
-    <div className="surface-card p-5 sm:p-7">
+    <div className="surface-card p-6 sm:p-7">
       <div className="mb-5">
-        <h2 className="text-3xl font-bold">Create a short link</h2>
-        <p className="mt-2 text-sm text-muted">
-          Paste your destination URL and publish a clean, trackable link.
+        <h2 className="text-[20px] font-medium text-[var(--ink-primary)]">
+          Shorten a link
+        </h2>
+        <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
+          Paste a destination URL and optionally customize its slug or rules.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+          <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-secondary)]">
             Destination URL
           </span>
           <div className="relative">
-            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Link2
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+              strokeWidth={1.5}
+            />
             <input
               type="url"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://example.com/products/winter-launch"
+              placeholder="https://example.com/campaigns/launch"
               className="field pl-9"
               required
             />
           </div>
         </label>
 
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((prev) => !prev)}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#0e6e86]"
-        >
-          <Settings2 className="h-4 w-4" />
-          Advanced options
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
-          />
-        </button>
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((prev) => !prev)}
+            aria-expanded={showAdvanced}
+            className="inline-flex items-center gap-2 rounded-md py-1 text-[13px] font-medium text-[var(--accent)] transition-colors duration-150 hover:text-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+            Optional slug, password, and expiry
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-150 ${
+                showAdvanced ? "rotate-180" : ""
+              }`}
+              strokeWidth={1.5}
+            />
+          </button>
 
-        {showAdvanced && (
-          <div className="animate-rise grid gap-3 rounded-2xl border border-[#ded3bf] bg-[#fffaf0]/90 p-4 sm:grid-cols-3">
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-                <Type className="h-3.5 w-3.5 text-[#0f8f84]" />
-                Custom Alias
-              </span>
-              <input
-                type="text"
-                value={options.customAlias}
-                onChange={(event) => updateOption("customAlias", event.target.value)}
-                placeholder="spring-sale"
-                className="field"
-              />
-            </label>
+          {showAdvanced && (
+            <div className="raised-panel animate-rise mt-3 grid gap-3 p-4 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
+                  Custom alias
+                </span>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-[var(--ink-muted)]">
+                    /
+                  </span>
+                  <input
+                    type="text"
+                    value={options.customAlias}
+                    onChange={(event) =>
+                      updateOption("customAlias", event.target.value)
+                    }
+                    placeholder="spring-sale"
+                    className="field pl-6 font-mono text-[13px]"
+                  />
+                </div>
+              </label>
 
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-                <Lock className="h-3.5 w-3.5 text-[#0f8f84]" />
-                Password
-              </span>
-              <input
-                type="password"
-                value={options.password}
-                onChange={(event) => updateOption("password", event.target.value)}
-                placeholder="Optional"
-                className="field"
-              />
-            </label>
+              <label className="block">
+                <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                  <Lock className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                  Password
+                </span>
+                <input
+                  type="password"
+                  value={options.password}
+                  onChange={(event) =>
+                    updateOption("password", event.target.value)
+                  }
+                  placeholder="Optional"
+                  className="field"
+                />
+              </label>
 
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-                <Calendar className="h-3.5 w-3.5 text-[#0f8f84]" />
-                Expires in days
-              </span>
-              <input
-                type="number"
-                min="1"
-                value={options.expiresIn}
-                onChange={(event) => updateOption("expiresIn", event.target.value)}
-                placeholder="7"
-                className="field"
-              />
-            </label>
-          </div>
-        )}
+              <label className="block">
+                <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                  Expires in days
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  value={options.expiresIn}
+                  onChange={(event) =>
+                    updateOption("expiresIn", event.target.value)
+                  }
+                  placeholder="7"
+                  className="field tabular-nums"
+                />
+              </label>
+            </div>
+          )}
+        </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="btn-primary flex w-full items-center justify-center gap-2 text-base"
+          className="btn-primary w-full"
         >
           {loading ? (
             <>
@@ -180,16 +199,9 @@ export default function CreateUrlForm({ onSuccess }) {
               Creating link
             </>
           ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Shorten URL
-            </>
+            "Shorten URL"
           )}
         </button>
-
-        <p className="text-center text-xs font-medium uppercase tracking-[0.11em] text-slate-500">
-          Free to use | Instant results | No card required
-        </p>
       </form>
     </div>
   );

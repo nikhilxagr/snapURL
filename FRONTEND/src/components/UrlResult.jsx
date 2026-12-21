@@ -42,88 +42,101 @@ export default function UrlResult({ data }) {
   };
 
   return (
-    <div className="surface-card animate-rise overflow-hidden border-[#cbe3db] bg-[linear-gradient(145deg,rgba(232,252,246,0.92),rgba(255,248,235,0.96))] p-5 sm:p-6">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#0f8f84] to-[#167f6f] text-white shadow-md">
-          <Check className="h-5 w-5" />
-        </span>
-        <div>
-          <h3 className="text-xl font-bold">Your link is ready</h3>
-          <p className="text-sm text-muted">Share it, track it, or export a QR code.</p>
+    <div className="surface-card animate-rise p-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2 w-2 rounded-full bg-[var(--positive)]"
+            aria-hidden="true"
+          />
+          <h3 className="text-[16px] font-medium text-[var(--ink-primary)]">
+            Link ready
+          </h3>
         </div>
+        <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+          /{data.customAlias || data.shortId}
+        </span>
       </div>
 
       <div className="space-y-4">
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+        <div>
+          <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
             Short URL
-          </span>
+          </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={shortUrl}
               readOnly
               onClick={handleCopy}
-              className="field flex-1 cursor-pointer bg-white font-mono text-sm text-[#0e6e86]"
+              className="field flex-1 cursor-pointer font-mono text-[13px] text-[var(--accent)]"
             />
             <button
+              type="button"
               onClick={handleCopy}
-              className="btn-primary inline-flex items-center justify-center gap-2 text-sm"
+              className="btn-primary sm:w-auto"
             >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? (
+                <Check className="h-4 w-4" strokeWidth={1.5} />
+              ) : (
+                <Copy className="h-4 w-4" strokeWidth={1.5} />
+              )}
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-        </label>
+        </div>
 
-        <div className="rounded-xl border border-[#d7d0c2] bg-white/80 p-3">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.11em] text-slate-500">
-            Original URL
-          </p>
-          <div className="flex items-center gap-2">
-            <p className="min-w-0 flex-1 truncate text-sm text-slate-700">{originalUrl}</p>
-            <a
-              href={originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d7d0c2] bg-white text-slate-600 hover:text-[#0f8f84]"
-              title="Open original URL"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
+        <div className="raised-panel flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] text-[var(--ink-muted)]">Destination</p>
+            <p className="truncate text-[13px] text-[var(--ink-secondary)]">
+              {originalUrl}
+            </p>
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setShowQR((prev) => !prev)}
-            className="btn-ghost inline-flex items-center gap-2 text-sm"
+          <a
+            href={originalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="icon-btn shrink-0 border border-[var(--hairline-strong)] bg-[var(--bg-surface)]"
+            title="Open destination URL"
+            aria-label="Open destination URL"
           >
-            <QrCode className="h-4 w-4" />
-            {showQR ? "Hide QR Code" : "Show QR Code"}
-          </button>
-
-          {data.qrCode && (
-            <button
-              onClick={handleDownloadQR}
-              className="btn-ghost inline-flex items-center gap-2 text-sm"
-            >
-              <Download className="h-4 w-4" />
-              Download QR
-            </button>
-          )}
+            <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
+          </a>
         </div>
+
+        {data.qrCode && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowQR((prev) => !prev)}
+              className="btn-secondary btn-sm"
+            >
+              <QrCode className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+              {showQR ? "Hide QR code" : "Show QR code"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadQR}
+              className="btn-secondary btn-sm"
+            >
+              <Download className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+              Download PNG
+            </button>
+          </div>
+        )}
       </div>
 
       {showQR && data.qrCode && (
-        <div className="mt-4 rounded-2xl border border-[#d8cfbf] bg-white/85 p-4 text-center">
+        <div className="raised-panel mt-4 p-4 text-center">
           <img
             src={data.qrCode}
-            alt="QR Code"
-            className="mx-auto h-52 w-52 rounded-xl border border-[#e4d9c5] bg-white p-2 shadow-sm"
+            alt={`QR code for ${shortUrl}`}
+            className="mx-auto h-44 w-44 rounded-lg border border-[var(--hairline)] bg-white p-2"
           />
-          <p className="mt-3 text-xs font-medium uppercase tracking-[0.11em] text-slate-500">
-            Scan to open short URL
+          <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
+            Scan to open short link
           </p>
         </div>
       )}
