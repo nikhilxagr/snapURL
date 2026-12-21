@@ -1,96 +1,124 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
+  ArrowRight,
   BarChart3,
-  Globe2,
   Lock,
   QrCode,
-  Sparkles,
   Zap,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import CreateUrlForm from "../components/CreateUrlForm";
 import UrlResult from "../components/UrlResult";
 
-const stats = [
-  { label: "Links Created", value: "100K+" },
-  { label: "Clicks Tracked", value: "5M+" },
-  { label: "Active Users", value: "50K+" },
-  { label: "Uptime", value: "99.9%" },
+const capabilities = [
+  {
+    title: "Custom slugs",
+    detail: "8-char ID or /alias",
+  },
+  {
+    title: "Access rules",
+    detail: "Password & day expiry",
+  },
+  {
+    title: "Output formats",
+    detail: "Short URL & QR PNG",
+  },
 ];
 
 const features = [
   {
-    title: "High-speed redirects",
+    title: "Direct redirects",
     description:
-      "Your audience reaches the destination fast with optimized short-link routing.",
-    icon: <Zap className="h-5 w-5" />,
-    tone: "from-[#0f8f84] to-[#13a89a]",
+      "Route visitors to your destination URL through a concise 8-character ID or custom slug.",
+    meta: "Slug routing",
+    icon: Zap,
   },
   {
-    title: "Detailed analytics",
+    title: "Click telemetry",
     description:
-      "Track clicks, referrers, browsers, and devices to understand campaign performance.",
-    icon: <BarChart3 className="h-5 w-5" />,
-    tone: "from-[#0e6e86] to-[#3f8fab]",
+      "Record click totals, daily traffic trends, referrers, browsers, and devices per link.",
+    meta: "30-day log",
+    icon: BarChart3,
   },
   {
-    title: "Built-in QR generation",
-    description: "Each short URL can ship with a QR code for print and offline touchpoints.",
-    icon: <QrCode className="h-5 w-5" />,
-    tone: "from-[#d97706] to-[#f2a32b]",
+    title: "QR code export",
+    description:
+      "Generate a downloadable PNG QR code automatically alongside every shortened link.",
+    meta: "PNG export",
+    icon: QrCode,
   },
   {
-    title: "Optional protection",
+    title: "Password & expiration",
     description:
-      "Add passwords and expiration windows whenever a link needs extra control.",
-    icon: <Lock className="h-5 w-5" />,
-    tone: "from-[#0e6f5f] to-[#2f9b88]",
+      "Restrict access with an optional passphrase or expire a link after a set number of days.",
+    meta: "Access control",
+    icon: Lock,
   },
 ];
 
 export default function Home() {
+  const { user } = useAuth();
   const [urlResult, setUrlResult] = useState(null);
 
   return (
-    <div className="app-page space-y-20">
-      <section className="grid gap-8 lg:grid-cols-[1.08fr_0.92fr]">
-        <div className="pt-4">
-          <span className="chip">
-            <Globe2 className="h-3.5 w-3.5" />
-            Professional short-link platform
-          </span>
-
-          <h1 className="mt-5 max-w-[14ch] text-5xl font-bold leading-[1.02] sm:text-6xl">
-            Short links, stronger growth.
+    <div className="app-page space-y-20 pt-12 sm:pt-16">
+      <section className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
+        <div>
+          <h1 className="max-w-[16ch] text-[36px] font-medium leading-[1.06] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[52px]">
+            Short links with clear click tracking
           </h1>
 
-          <p className="mt-5 max-w-xl text-lg text-muted">
-            snapURL turns bulky links into clean, branded URLs with live performance data
-            and secure sharing controls.
+          <p className="mt-5 max-w-[36rem] text-[17px] leading-[1.6] text-[var(--ink-secondary)]">
+            Turn long URLs into readable slugs, export QR codes, set optional passwords
+            or expiration windows, and review click activity in one ledger.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <RouterLink to="/register" className="btn-primary inline-flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
-              Start free
-            </RouterLink>
-            <RouterLink to="/login" className="btn-ghost inline-flex items-center gap-2">
-              Sign in
-            </RouterLink>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {user ? (
+              <>
+                <RouterLink to="/dashboard" className="btn-primary">
+                  Open dashboard
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+                </RouterLink>
+                <RouterLink to="/my-links" className="btn-secondary">
+                  View my links
+                </RouterLink>
+              </>
+            ) : (
+              <>
+                <RouterLink to="/register" className="btn-primary">
+                  Create account
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+                </RouterLink>
+                <RouterLink to="/login" className="btn-secondary">
+                  Sign in
+                </RouterLink>
+              </>
+            )}
           </div>
 
-          <div className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {stats.map((stat) => (
-              <div key={stat.label} className="kpi-card">
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  {stat.value}
-                </p>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-                  {stat.label}
-                </p>
+          <dl className="mt-10 grid grid-cols-1 divide-y divide-[var(--hairline)] border-y border-[var(--hairline)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {capabilities.map((item, index) => (
+              <div
+                key={item.title}
+                className={`py-4 ${
+                  index === 0
+                    ? "sm:pr-5"
+                    : index === capabilities.length - 1
+                      ? "sm:pl-5"
+                      : "sm:px-5"
+                }`}
+              >
+                <dt className="text-[12px] font-medium text-[var(--ink-muted)]">
+                  {item.title}
+                </dt>
+                <dd className="mt-1 font-mono text-[13px] text-[var(--ink-primary)]">
+                  {item.detail}
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
 
         <div className="space-y-4">
@@ -99,29 +127,44 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="surface-card p-6 sm:p-8">
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-3xl font-bold sm:text-4xl">Everything needed to manage links</h2>
-            <p className="mt-2 max-w-2xl text-muted">
-              From campaign tracking to QR exports, the toolset is designed for teams
-              that treat links as performance assets.
-            </p>
-          </div>
+      <section className="space-y-6">
+        <div className="max-w-2xl">
+          <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[32px]">
+            Built around link control
+          </h2>
+          <p className="mt-2 text-[15px] text-[var(--ink-secondary)]">
+            Every short link includes routing, export, and tracking controls without extra setup.
+          </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {features.map((feature) => (
-            <article key={feature.title} className="soft-card p-5">
-              <span
-                className={`mb-4 inline-grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${feature.tone} text-white shadow-sm`}
+        <div className="surface-card grid overflow-hidden divide-y divide-[var(--hairline)] md:grid-cols-2 md:divide-x md:divide-y-0">
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
+            const topRowBorder = index >= 2 ? "md:border-t md:border-[var(--hairline)]" : "";
+            return (
+              <article
+                key={feature.title}
+                className={`p-6 sm:p-7 ${topRowBorder}`}
               >
-                {feature.icon}
-              </span>
-              <h3 className="text-xl font-bold text-slate-900">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{feature.description}</p>
-            </article>
-          ))}
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-6 w-6 items-center justify-center text-[var(--ink-secondary)]">
+                      <Icon className="h-4 w-4" strokeWidth={1.5} />
+                    </span>
+                    <h3 className="text-[17px] font-medium text-[var(--ink-primary)]">
+                      {feature.title}
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                    {feature.meta}
+                  </span>
+                </div>
+                <p className="mt-2.5 pl-[34px] text-[14px] leading-[1.6] text-[var(--ink-secondary)]">
+                  {feature.description}
+                </p>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>
