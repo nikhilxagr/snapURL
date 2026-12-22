@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
-import api from "../services/api";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Check, Copy, Download, ExternalLink } from "lucide-react";
 import toast from "react-hot-toast";
+import api from "../services/api";
 
 export default function LinkDetails() {
   const { id } = useParams();
@@ -10,12 +10,9 @@ export default function LinkDetails() {
   const [link, setLink] = useState(null);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    fetchLinkDetails();
-  }, [id]);
-
-  const fetchLinkDetails = async () => {
+  const fetchLinkDetails = useCallback(async () => {
     try {
       const [linkRes, statsRes] = await Promise.all([
         api.get(`/short_url/${id}`),
@@ -23,111 +20,195 @@ export default function LinkDetails() {
       ]);
       setLink(linkRes.data.data);
       setStats(statsRes.data.data);
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch link details");
       navigate("/my-links");
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
+
+  useEffect(() => {
+    fetchLinkDetails();
+  }, [fetchLinkDetails]);
+
+  const shortUrl = link
+    ? `${import.meta.env.VITE_APP_URL || "http://localhost:3000"}/${link.customAlias || link.shortId}`
+    : "";
 
   const handleCopy = async () => {
     try {
-      const shortUrl = `${import.meta.env.VITE_APP_URL || "http://localhost:3000"}/${link.customAlias || link.shortId}`;
       await navigator.clipboard.writeText(shortUrl);
-      toast.success("Copied!");
-    } catch (error) {
+      setCopied(true);
+      toast.success("Copied to clipboard");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
       toast.error("Failed to copy");
     }
   };
 
+  const handleDownloadQR = () => {
+    if (!link?.qrCode) return;
+
+    const anchor = document.createElement("a");
+    anchor.href = link.qrCode;
+    anchor.download = `qr-${link.shortId || "link"}.png`;
+    anchor.click();
+    toast.success("QR code downloaded");
+  };
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+      <div className="grid min-h-[50vh] place-items-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <Link
-        to="/my-links"
-        className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to My Links
-      </Link>
+    <div className="space-y-6">
+      <div>
+        <Link
+          to="/my-links"
+          className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:text-[var(--ink-primary)]"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+          Back to My links
+        </Link>
 
-      <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-100">
-        <h1 className="text-3xl font-bold text-gray-900 mb-6">Link Details</h1>
-
-        <div className="space-y-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <label className="text-sm font-medium text-gray-600">
-              Short URL
-            </label>
-            <div className="flex items-center gap-2 mt-1">
-              <code className="flex-1 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-lg font-mono">
-                {`${import.meta.env.VITE_APP_URL || "http://localhost:3000"}/${link.customAlias || link.shortId}`}
-              </code>
-              <button
-                onClick={handleCopy}
-                className="p-2 hover:bg-gray-100 rounded-lg"
-              >
-                <Copy className="w-5 h-5" />
-              </button>
+            <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[32px]">
+              Link details
+            </h1>
+            <p className="mt-1 font-mono text-[13px] text-[var(--accent)]">
+              /{link.customAlias || link.shortId}
+            </p>
+          </div>
+
+          <span className="inline-flex items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                link.isActive ? "bg-[var(--positive)]" : "bg-[var(--ink-muted)]"
+              }`}
+              aria-hidden="true"
+            />
+            {link.isActive ? "Active" : "Inactive"}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1.5fr_0.5fr]">
+        <div className="surface-card overflow-hidden">
+          <div className="space-y-4 p-6">
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-muted)]">
+                Short URL
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <code className="flex h-10 flex-1 items-center truncate rounded-lg border border-[var(--hairline-strong)] bg-[var(--bg-raised)] px-3 font-mono text-[13px] text-[var(--accent)]">
+                  {shortUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="btn-primary btn-sm"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="h-4 w-4" strokeWidth={1.5} />
+                  )}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-muted)]">
+                Destination URL
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex h-10 min-w-0 flex-1 items-center rounded-lg border border-[var(--hairline)] bg-[var(--bg-page)] px-3">
+                  <span className="truncate text-[13px] text-[var(--ink-secondary)]">
+                    {link.originalUrl}
+                  </span>
+                </div>
+                <a
+                  href={link.originalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="icon-btn h-10 w-10 shrink-0 border border-[var(--hairline-strong)] bg-[var(--bg-surface)]"
+                  title="Open destination URL"
+                  aria-label="Open destination URL"
+                >
+                  <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
+                </a>
+              </div>
             </div>
           </div>
 
-          <div>
-            <label className="text-sm font-medium text-gray-600">
-              Original URL
-            </label>
-            <div className="flex items-center gap-2 mt-1">
-              <div className="flex-1 px-4 py-2 bg-gray-50 rounded-lg text-sm truncate">
-                {link.originalUrl}
-              </div>
-              <a
-                href={link.originalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 hover:bg-gray-100 rounded-lg"
-              >
-                <ExternalLink className="w-5 h-5" />
-              </a>
+          <dl className="grid grid-cols-2 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-5">
+              <dt className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Total clicks
+              </dt>
+              <dd className="mt-1.5 text-[24px] font-medium text-[var(--ink-primary)] tabular-nums">
+                {(stats?.totalClicks || 0).toLocaleString()}
+              </dd>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-            <div className="text-center p-4 bg-blue-50 rounded-lg">
-              <div className="text-3xl font-bold text-blue-600">
-                {stats?.totalClicks || 0}
-              </div>
-              <div className="text-sm text-gray-600">Total Clicks</div>
-            </div>
-            <div className="text-center p-4 bg-green-50 rounded-lg">
-              <div className="text-lg font-bold text-green-600">
+            <div className="p-5">
+              <dt className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Status
+              </dt>
+              <dd className="mt-1.5 text-[15px] font-medium text-[var(--ink-primary)]">
                 {link.isActive ? "Active" : "Inactive"}
-              </div>
-              <div className="text-sm text-gray-600">Status</div>
+              </dd>
             </div>
-            <div className="text-center p-4 bg-purple-50 rounded-lg">
-              <div className="text-sm font-bold text-purple-600">
+            <div className="p-5">
+              <dt className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Created
+              </dt>
+              <dd className="mt-1.5 font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
                 {new Date(link.createdAt).toLocaleDateString()}
-              </div>
-              <div className="text-sm text-gray-600">Created</div>
+              </dd>
             </div>
-            <div className="text-center p-4 bg-orange-50 rounded-lg">
-              <div className="text-sm font-bold text-orange-600">
+            <div className="p-5">
+              <dt className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Expires
+              </dt>
+              <dd className="mt-1.5 font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
                 {link.expiresAt
                   ? new Date(link.expiresAt).toLocaleDateString()
                   : "Never"}
-              </div>
-              <div className="text-sm text-gray-600">Expires</div>
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
+
+        {link.qrCode && (
+          <div className="surface-card flex flex-col items-center justify-between p-6 text-center">
+            <div>
+              <p className="text-[13px] font-medium text-[var(--ink-primary)]">
+                QR code
+              </p>
+              <img
+                src={link.qrCode}
+                alt={`QR code for ${shortUrl}`}
+                className="mx-auto mt-3 h-40 w-40 rounded-lg border border-[var(--hairline)] bg-white p-2"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleDownloadQR}
+              className="btn-secondary btn-sm mt-4 w-full"
+            >
+              <Download className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+              Download PNG
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

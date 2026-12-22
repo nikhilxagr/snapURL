@@ -1,20 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import {
-  Activity,
-  ArrowRight,
-  LinkIcon,
-  MousePointerClick,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import api from "../services/api";
-
-const cardTones = [
-  "from-[#0f8f84] to-[#16a193]",
-  "from-[#0e6e86] to-[#3a8ba4]",
-  "from-[#d97706] to-[#e89d2b]",
-  "from-[#19587a] to-[#1f6e92]",
-];
 
 export default function Dashboard() {
   const [stats, setStats] = useState(null);
@@ -50,24 +37,24 @@ export default function Dashboard() {
 
     return [
       {
-        title: "Total Links",
+        title: "Total links",
         value: totalUrls,
-        icon: <LinkIcon className="h-5 w-5" />,
+        note: "Published URLs",
       },
       {
-        title: "Total Clicks",
+        title: "Total clicks",
         value: totalClicks,
-        icon: <MousePointerClick className="h-5 w-5" />,
+        note: "Recorded redirects",
       },
       {
-        title: "Active Links",
+        title: "Active links",
         value: activeUrls,
-        icon: <TrendingUp className="h-5 w-5" />,
+        note: "Currently routing",
       },
       {
-        title: "Average Clicks/Link",
+        title: "Average per link",
         value: avgClicks,
-        icon: <Activity className="h-5 w-5" />,
+        note: "Clicks per URL",
       },
     ];
   }, [stats]);
@@ -84,7 +71,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className="grid min-h-[50vh] place-items-center">
-        <div className="h-14 w-14 animate-spin rounded-full border-4 border-[#d0e9e6] border-t-[#0f8f84]" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
       </div>
     );
   }
@@ -92,9 +79,11 @@ export default function Dashboard() {
   if (error) {
     return (
       <div className="surface-card p-6 sm:p-8">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <p className="mt-2 text-sm text-red-700">{error}</p>
-        <button onClick={fetchStats} className="btn-primary mt-5 text-sm">
+        <h1 className="text-[28px] font-medium text-[var(--ink-primary)]">
+          Dashboard
+        </h1>
+        <p className="mt-2 text-[14px] text-[var(--negative)]">{error}</p>
+        <button onClick={fetchStats} className="btn-primary btn-sm mt-5">
           Retry
         </button>
       </div>
@@ -102,138 +91,198 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="space-y-7">
-      <header className="surface-card p-6 sm:p-8">
-        <span className="chip">Performance Overview</span>
-        <h1 className="mt-3 text-4xl font-bold sm:text-5xl">Dashboard</h1>
-        <p className="mt-2 text-muted">
-          Monitor traffic, active links, and top performers from one place.
-        </p>
+    <div className="space-y-8">
+      <header className="flex flex-col gap-4 border-b border-[var(--hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[32px]">
+            Dashboard
+          </h1>
+          <p className="mt-1.5 text-[14px] text-[var(--ink-secondary)]">
+            Click volume, active short links, and recent routing activity
+          </p>
+        </div>
+
+        <RouterLink to="/" className="btn-primary btn-sm self-start sm:self-auto">
+          <Plus className="h-4 w-4" strokeWidth={1.5} />
+          New link
+        </RouterLink>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((card, index) => (
-          <article key={card.title} className="soft-card p-4">
-            <span
-              className={`mb-4 inline-grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${cardTones[index]} text-white`}
-            >
-              {card.icon}
-            </span>
-            <p className="text-3xl font-extrabold tracking-tight">{card.value}</p>
-            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {statCards.map((card) => (
+          <article key={card.title} className="soft-card p-5">
+            <p className="text-[13px] font-medium text-[var(--ink-secondary)]">
               {card.title}
+            </p>
+            <p className="mt-2 text-[30px] font-medium leading-none tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums">
+              {card.value.toLocaleString()}
+            </p>
+            <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+              {card.note}
             </p>
           </article>
         ))}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-        <article className="surface-card p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-2xl font-bold">Traffic (Last 14 days)</h2>
-            <span className="text-xs font-semibold uppercase tracking-[0.11em] text-slate-500">
-              Click events
+      <section className="grid gap-6 lg:grid-cols-[1.45fr_0.85fr]">
+        <article className="surface-card p-6">
+          <div className="flex items-baseline justify-between gap-4">
+            <div>
+              <h2 className="text-[18px] font-medium text-[var(--ink-primary)]">
+                Click traffic
+              </h2>
+              <p className="mt-0.5 text-[13px] text-[var(--ink-muted)]">
+                Daily redirect events
+              </p>
+            </div>
+            <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+              Last 14 days
             </span>
           </div>
 
           {trafficSeries.length ? (
-            <div className="mt-6 flex h-56 items-end gap-2">
-              {trafficSeries.map((item) => {
-                const heightPercent = Math.max(
-                  8,
-                  Math.round((item.clicks / maxTraffic) * 100),
-                );
-
-                return (
-                  <div key={item._id} className="flex min-w-0 flex-1 flex-col items-center">
-                    <div className="flex h-40 w-full items-end">
-                      <div
-                        className="w-full rounded-t-md bg-gradient-to-t from-[#0f8f84] to-[#53c7bb]"
-                        style={{ height: `${heightPercent}%` }}
-                      />
+            <div className="mt-6">
+              <div className="relative flex h-56 items-end gap-2 pl-9">
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 right-0 flex flex-col justify-between pb-7"
+                  aria-hidden="true"
+                >
+                  {[maxTraffic, Math.round(maxTraffic / 2), 0].map((tick, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="w-7 text-right font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+                        {tick}
+                      </span>
+                      <div className="h-px flex-1 bg-[var(--hairline)]" />
                     </div>
-                    <p className="mt-2 text-[11px] font-semibold text-slate-500">
-                      {item._id.slice(5)}
-                    </p>
-                    <p className="text-[11px] text-slate-600">{item.clicks}</p>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+
+                {trafficSeries.map((item) => {
+                  const heightPercent = Math.max(
+                    6,
+                    Math.round((item.clicks / maxTraffic) * 100),
+                  );
+                  const isPeak = item.clicks === maxTraffic && item.clicks > 0;
+
+                  return (
+                    <div
+                      key={item._id}
+                      className="group relative z-10 flex min-w-0 flex-1 flex-col items-center"
+                    >
+                      <div className="flex h-[196px] w-full items-end justify-center">
+                        <div
+                          title={`${item._id}: ${item.clicks} clicks`}
+                          className={`w-full max-w-[28px] rounded-t-[4px] transition-colors duration-150 ${
+                            isPeak
+                              ? "bg-[var(--accent)]"
+                              : "bg-[rgba(17,24,39,0.16)] group-hover:bg-[rgba(15,118,110,0.6)]"
+                          }`}
+                          style={{ height: `${heightPercent}%` }}
+                        />
+                      </div>
+                      <span className="mt-2 font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+                        {item._id.slice(5)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
-            <p className="mt-6 rounded-xl border border-dashed border-[#d9ceb9] bg-[#fff8ea] p-4 text-sm text-muted">
-              No click activity in the last 14 days.
-            </p>
+            <div className="raised-panel mt-6 p-6 text-center text-[14px] text-[var(--ink-secondary)]">
+              No click events recorded in the last 14 days
+            </div>
           )}
         </article>
 
-        <article className="surface-card p-5 sm:p-6">
-          <h2 className="text-2xl font-bold">Top Links</h2>
-          <p className="mt-1 text-sm text-muted">Best-performing URLs by click volume.</p>
+        <article className="surface-card flex flex-col justify-between p-6">
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[18px] font-medium text-[var(--ink-primary)]">
+                Top links
+              </h2>
+              <RouterLink
+                to="/my-links"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:text-[var(--accent-hover)]"
+              >
+                All links
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </RouterLink>
+            </div>
+            <p className="mt-0.5 text-[13px] text-[var(--ink-muted)]">
+              Ranked by total clicks
+            </p>
 
-          <div className="mt-4 space-y-3">
-            {(stats?.topUrls || []).length ? (
-              stats.topUrls.map((url) => (
-                <RouterLink
-                  key={url._id}
-                  to={`/link/${url._id}`}
-                  className="group block rounded-xl border border-[#d9cfbc] bg-white/80 p-3 transition hover:bg-white"
-                >
-                  <p className="truncate text-sm font-semibold text-slate-800">
-                    {url.title || url.originalUrl}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                    <span className="truncate font-mono text-[#0e6e86]">
-                      /{url.customAlias || url.shortId}
+            <div className="mt-4 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+              {(stats?.topUrls || []).length ? (
+                stats.topUrls.map((url) => (
+                  <RouterLink
+                    key={url._id}
+                    to={`/link/${url._id}`}
+                    className="flex items-center justify-between gap-4 py-3 transition-colors duration-150 hover:bg-[var(--bg-page)]/70"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                        {url.title || url.originalUrl}
+                      </p>
+                      <p className="mt-0.5 truncate font-mono text-[12px] text-[var(--accent)]">
+                        /{url.customAlias || url.shortId}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
+                      {url.clicks.toLocaleString()}
                     </span>
-                    <span className="font-semibold text-slate-700">{url.clicks} clicks</span>
-                  </div>
-                </RouterLink>
-              ))
-            ) : (
-              <p className="rounded-xl border border-dashed border-[#d9ceb9] bg-[#fff8ea] p-4 text-sm text-muted">
-                No links yet. Create one from the home page.
-              </p>
-            )}
+                  </RouterLink>
+                ))
+              ) : (
+                <p className="py-6 text-center text-[13px] text-[var(--ink-muted)]">
+                  No links created yet
+                </p>
+              )}
+            </div>
           </div>
-
-          <RouterLink
-            to="/my-links"
-            className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#0e6e86] hover:text-[#0b5d72]"
-          >
-            Open all links
-            <ArrowRight className="h-4 w-4" />
-          </RouterLink>
         </article>
       </section>
 
-      <section className="surface-card p-5 sm:p-6">
-        <h2 className="text-2xl font-bold">Recent Links</h2>
-        <p className="mt-1 text-sm text-muted">Newest links you created.</p>
+      <section className="surface-card overflow-hidden">
+        <div className="border-b border-[var(--hairline)] px-6 py-4">
+          <h2 className="text-[18px] font-medium text-[var(--ink-primary)]">
+            Recent links
+          </h2>
+        </div>
 
-        <div className="mt-4 space-y-3">
-          {(stats?.recentUrls || []).length ? (
-            stats.recentUrls.map((url) => (
+        {(stats?.recentUrls || []).length ? (
+          <div className="divide-y divide-[var(--hairline)]">
+            {stats.recentUrls.map((url) => (
               <RouterLink
                 key={url._id}
                 to={`/link/${url._id}`}
-                className="group flex flex-col gap-2 rounded-xl border border-[#d9cfbc] bg-white/85 p-4 transition hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 px-6 py-3.5 transition-colors duration-150 hover:bg-[var(--bg-page)]/70 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-800">{url.originalUrl}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Created {new Date(url.createdAt).toLocaleDateString()}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                    {url.originalUrl}
                   </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[12px] text-[var(--ink-muted)]">
+                    <span className="font-mono text-[var(--accent)]">
+                      /{url.customAlias || url.shortId}
+                    </span>
+                    <span className="tabular-nums">
+                      {new Date(url.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-sm font-semibold text-[#0f8f84]">{url.clicks} clicks</div>
+                <span className="shrink-0 font-mono text-[13px] text-[var(--ink-secondary)] tabular-nums">
+                  {url.clicks.toLocaleString()} clicks
+                </span>
               </RouterLink>
-            ))
-          ) : (
-            <p className="rounded-xl border border-dashed border-[#d9ceb9] bg-[#fff8ea] p-4 text-sm text-muted">
-              No recent links available.
-            </p>
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="px-6 py-8 text-center text-[14px] text-[var(--ink-muted)]">
+            No recent links available
+          </div>
+        )}
       </section>
     </div>
   );
