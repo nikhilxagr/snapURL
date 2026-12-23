@@ -6,7 +6,27 @@ import UAParser from "ua-parser-js";
 import bcrypt from "bcryptjs";
 
 // Create shortened URL
+const GUEST_SHORTEN_LIMIT = 5;
+const GUEST_COOKIE_NAME = "snapurl_guest_count";
+
 export const createShortUrl = async (req, res, next) => {
+    const rawGuestCount = Number.parseInt(
+      req.cookies?.[GUEST_COOKIE_NAME] || "0",
+      10,
+    );
+    const guestCount =
+      Number.isFinite(rawGuestCount) && rawGuestCount > 0 ? rawGuestCount : 0;
+
+    if (!req.user && guestCount >= GUEST_SHORTEN_LIMIT) {
+      return res.status(403).json({
+        status: "error",
+        code: "GUEST_LIMIT_REACHED",
+        message:
+          "Free guest limit of 5 links reached. Sign up to keep shortening URLs.",
+        limit: GUEST_SHORTEN_LIMIT,
+        used: guestCount,
+      });
+    }
   try {
     const {
       originalUrl,
@@ -87,6 +107,19 @@ export const createShortUrl = async (req, res, next) => {
     shortUrl.qrCode = qrCodeDataUrl;
     await shortUrl.save();
 
+    let guestQuota = null;
+    if (!req.user) {
+      const nextCount = guestCount + 1;
+      const isProd = process.env.NODE_ENV === "production";
+      res.cookie(GUEST_COOKIE_NAME, String(nextCount), {
+        httpOnly: true,
+        sameSite: isProd ? "none" : "lax",
+        secure: isProd,
+        maxAge: 30 * 24 * 60 * 60 * 1000,
+      });
+      guestQuota = { used: nextCount, limit: GUEST_SHORTEN_LIMIT };
+    }
+
     res.status(201).json({
       status: "success",
       data: {
@@ -98,6 +131,7 @@ export const createShortUrl = async (req, res, next) => {
         description: shortUrl.description,
         expiresAt: shortUrl.expiresAt,
         createdAt: shortUrl.createdAt,
+        ...(guestQuota ? { guestQuota } : {}),
       },
     });
   } catch (error) {

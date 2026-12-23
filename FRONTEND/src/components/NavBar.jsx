@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
+import GitHubIcon from "./GitHubIcon";
+
+const GITHUB_REPO_URL = "https://github.com/nikhilxagr/snapurl-URL-SHORTNER";
 
 function isActivePath(currentPath, targetPath) {
   if (targetPath === "/my-links") {
@@ -50,22 +53,51 @@ export default function NavBar() {
   };
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-[var(--hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[var(--bg-chrome)]/95 text-white backdrop-blur-md">
       <div className="app-page">
         <div className="flex h-16 items-center justify-between gap-4">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2.5 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--accent)] text-white">
-              <Link2 className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <span className="text-[17px] font-semibold tracking-tight text-[var(--ink-primary)]">
-              snapURL
-            </span>
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2.5 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--marker)]"
+            >
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--accent)] text-white ring-1 ring-white/15">
+                <Link2 className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <span className="text-[17px] font-semibold tracking-tight text-white">
+                snapURL
+              </span>
+            </Link>
 
-          <nav className="hidden items-center gap-2 md:flex" aria-label="Primary">
+            <nav
+              className="hidden items-center gap-1 md:flex"
+              aria-label="Sections"
+            >
+              <a
+                href="/#features"
+                className="rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
+              >
+                Features
+              </a>
+              <a
+                href="/#how"
+                className="rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
+              >
+                How it works
+              </a>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
+              >
+                <GitHubIcon className="h-4 w-4" />
+                GitHub
+              </a>
+            </nav>
+          </div>
+
+          <nav className="hidden items-center gap-2 md:flex" aria-label="Account">
             {user ? (
               <>
                 <div className="flex items-center gap-1">
@@ -78,12 +110,12 @@ export default function NavBar() {
                         to={link.path}
                         className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-150 ${
                           active
-                            ? "border border-[var(--hairline)] bg-[var(--bg-raised)] text-[var(--ink-primary)]"
-                            : "border border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-raised)]/60 hover:text-[var(--ink-primary)]"
+                            ? "border border-white/15 bg-white/12 text-white"
+                            : "border border-transparent text-[#c5d4d2] hover:bg-white/8 hover:text-white"
                         }`}
                       >
                         <Icon
-                          className="h-4 w-4 text-[var(--ink-muted)]"
+                          className="h-4 w-4 text-[#9fb6b3]"
                           strokeWidth={1.5}
                         />
                         {link.label}
@@ -92,19 +124,19 @@ export default function NavBar() {
                   })}
                 </div>
 
-                <div className="ml-2 flex items-center gap-3 border-l border-[var(--hairline)] pl-4">
-                  <span className="inline-flex items-center gap-2 text-sm text-[var(--ink-secondary)]">
-                    <User className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
-                    <span className="max-w-32 truncate font-medium text-[var(--ink-primary)]">
+                <div className="ml-2 flex items-center gap-3 border-l border-white/15 pl-4">
+                  <span className="inline-flex items-center gap-2 text-sm text-[#c5d4d2]">
+                    <User className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
+                    <span className="max-w-32 truncate font-medium text-white">
                       {user.name}
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="btn-secondary btn-sm"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 bg-white/8 px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/15"
                   >
-                    <LogOut className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                    <LogOut className="h-4 w-4 text-[#c5d4d2]" strokeWidth={1.5} />
                     Sign out
                   </button>
                 </div>
@@ -113,11 +145,11 @@ export default function NavBar() {
               <div className="flex items-center gap-3">
                 <Link
                   to="/login"
-                  className="px-3 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:text-[var(--ink-primary)]"
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
                 >
                   Sign in
                 </Link>
-                <Link to="/register" className="btn-primary btn-sm">
+                <Link to="/register" className="btn-marker btn-sm">
                   Create account
                 </Link>
               </div>
@@ -131,7 +163,7 @@ export default function NavBar() {
                 prev === location.pathname ? null : location.pathname,
               )
             }
-            className="icon-btn h-9 w-9 border border-[var(--hairline-strong)] bg-[var(--bg-surface)] md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition-colors duration-150 hover:bg-white/15 md:hidden"
             aria-label="Toggle navigation"
             aria-expanded={showMobileMenu}
           >
@@ -144,12 +176,38 @@ export default function NavBar() {
         </div>
 
         {showMobileMenu && (
-          <div className="mb-4 rounded-xl border border-[var(--hairline)] bg-[var(--bg-surface)] p-3 shadow-sm md:hidden">
+          <div className="mb-4 rounded-xl border border-white/15 bg-[#15312e] p-3 text-white md:hidden">
+            <div className="mb-2 space-y-1 border-b border-white/10 pb-2">
+              <a
+                href="/#features"
+                onClick={() => setMenuPath(null)}
+                className="flex h-9 items-center rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
+              >
+                Features
+              </a>
+              <a
+                href="/#how"
+                onClick={() => setMenuPath(null)}
+                className="flex h-9 items-center rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
+              >
+                How it works
+              </a>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
+              >
+                <GitHubIcon className="h-4 w-4" />
+                GitHub
+              </a>
+            </div>
+
             {user ? (
               <div className="space-y-1">
-                <div className="mb-2 flex items-center gap-2 border-b border-[var(--hairline)] px-2 pb-2.5 text-sm">
-                  <User className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
-                  <span className="truncate font-medium text-[var(--ink-primary)]">
+                <div className="mb-2 flex items-center gap-2 px-2 py-1 text-sm">
+                  <User className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
+                  <span className="truncate font-medium text-white">
                     {user.name}
                   </span>
                 </div>
@@ -163,11 +221,11 @@ export default function NavBar() {
                       to={link.path}
                       className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium ${
                         active
-                          ? "bg-[var(--bg-raised)] text-[var(--ink-primary)]"
-                          : "text-[var(--ink-secondary)] hover:bg-[var(--bg-raised)]/60"
+                          ? "bg-white/12 text-white"
+                          : "text-[#d2e0de] hover:bg-white/10"
                       }`}
                     >
-                      <Icon className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                      <Icon className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
                       {link.label}
                     </Link>
                   );
@@ -176,18 +234,21 @@ export default function NavBar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg border border-[var(--hairline-strong)] px-2.5 text-sm font-medium text-[var(--ink-primary)]"
+                  className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg border border-white/20 px-2.5 text-sm font-medium text-white"
                 >
-                  <LogOut className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                  <LogOut className="h-4 w-4 text-[#c5d4d2]" strokeWidth={1.5} />
                   Sign out
                 </button>
               </div>
             ) : (
               <div className="grid gap-2">
-                <Link to="/login" className="btn-secondary btn-sm w-full">
+                <Link
+                  to="/login"
+                  className="flex h-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-sm font-medium text-white"
+                >
                   Sign in
                 </Link>
-                <Link to="/register" className="btn-primary btn-sm w-full">
+                <Link to="/register" className="btn-marker btn-sm w-full">
                   Create account
                 </Link>
               </div>

@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import {
+  ArrowRight,
   Calendar,
   ChevronDown,
   Link2,
@@ -7,17 +9,41 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
+const GUEST_SHORTEN_LIMIT = 5;
+const GUEST_COUNT_STORAGE_KEY = "snapurl_guest_links_count";
+
+function readStoredGuestCount() {
+  if (typeof window === "undefined") return 0;
+  const raw = Number.parseInt(
+    window.localStorage.getItem(GUEST_COUNT_STORAGE_KEY) || "0",
+    10,
+  );
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  return Math.min(raw, GUEST_SHORTEN_LIMIT);
+}
+
+function saveStoredGuestCount(count) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(GUEST_COUNT_STORAGE_KEY, String(count));
+}
+
 export default function CreateUrlForm({ onSuccess }) {
+  const { user } = useAuth();
   const [url, setUrl] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [guestCount, setGuestCount] = useState(() => readStoredGuestCount());
   const [options, setOptions] = useState({
     customAlias: "",
     password: "",
     expiresIn: "",
   });
+
+  const isGuestBlocked = !user && guestCount >= GUEST_SHORTEN_LIMIT;
+  const remainingGuestLinks = Math.max(0, GUEST_SHORTEN_LIMIT - guestCount);
 
   const updateOption = (key, value) => {
     setOptions((prev) => ({ ...prev, [key]: value }));
@@ -25,6 +51,11 @@ export default function CreateUrlForm({ onSuccess }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (isGuestBlocked) {
+      toast.error("Free limit of 5 guest links reached. Sign up to continue.");
+      return;
+    }
 
     const normalizedUrl = url.trim();
     if (!normalizedUrl) {
@@ -53,14 +84,34 @@ export default function CreateUrlForm({ onSuccess }) {
       };
 
       const response = await api.post("/short_url/create", payload);
+      const created = response.data.data;
+
+      if (!user) {
+        const nextCount =
+          created?.guestQuota?.used ??
+          Math.min(GUEST_SHORTEN_LIMIT, guestCount + 1);
+        setGuestCount(nextCount);
+        saveStoredGuestCount(nextCount);
+      }
+
       toast.success("Short link created");
-      onSuccess?.(response.data.data);
+      onSuccess?.(created);
 
       setUrl("");
       setOptions({ customAlias: "", password: "", expiresIn: "" });
       setShowAdvanced(false);
     } catch (error) {
-      if (!error.response) {
+      if (
+        error.response?.status === 403 &&
+        error.response?.data?.code === "GUEST_LIMIT_REACHED"
+      ) {
+        setGuestCount(GUEST_SHORTEN_LIMIT);
+        saveStoredGuestCount(GUEST_SHORTEN_LIMIT);
+        toast.error(
+          error.response.data.message ||
+            "Free guest limit of 5 links reached. Sign up to continue.",
+        );
+      } else if (!error.response) {
         const apiUrl =
           import.meta.env.VITE_API_URL || "http://localhost:3000/api";
         toast.error(
@@ -82,127 +133,195 @@ export default function CreateUrlForm({ onSuccess }) {
   };
 
   return (
-    <div className="surface-card p-6 sm:p-7">
-      <div className="mb-5">
-        <h2 className="text-[20px] font-medium text-[var(--ink-primary)]">
-          Shorten a link
-        </h2>
-        <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-          Paste a destination URL and optionally customize its slug or rules.
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <label className="block">
-          <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-secondary)]">
-            Destination URL
-          </span>
-          <div className="relative">
-            <Link2
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-              strokeWidth={1.5}
-            />
-            <input
-              type="url"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://example.com/campaigns/launch"
-              className="field pl-9"
-              required
-            />
+    <div className="overflow-hidden rounded-2xl border border-black/15 bg-[var(--bg-card-tint)] text-[var(--ink-primary)] shadow-[var(--shadow-md)]">
+      <div className="border-b border-[var(--hairline)] bg-[#e6eeed] px-6 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[19px] font-medium text-[var(--ink-primary)]">
+              Shorten a link
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[var(--ink-secondary)]">
+              Paste a destination URL and set optional slug rules.
+            </p>
           </div>
-        </label>
-
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowAdvanced((prev) => !prev)}
-            aria-expanded={showAdvanced}
-            className="inline-flex items-center gap-2 rounded-md py-1 text-[13px] font-medium text-[var(--accent)] transition-colors duration-150 hover:text-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-          >
-            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-            Optional slug, password, and expiry
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-150 ${
-                showAdvanced ? "rotate-180" : ""
-              }`}
-              strokeWidth={1.5}
-            />
-          </button>
-
-          {showAdvanced && (
-            <div className="raised-panel animate-rise mt-3 grid gap-3 p-4 sm:grid-cols-3">
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
-                  Custom alias
-                </span>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-[var(--ink-muted)]">
-                    /
-                  </span>
-                  <input
-                    type="text"
-                    value={options.customAlias}
-                    onChange={(event) =>
-                      updateOption("customAlias", event.target.value)
-                    }
-                    placeholder="spring-sale"
-                    className="field pl-6 font-mono text-[13px]"
-                  />
-                </div>
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
-                  <Lock className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
-                  Password
-                </span>
-                <input
-                  type="password"
-                  value={options.password}
-                  onChange={(event) =>
-                    updateOption("password", event.target.value)
-                  }
-                  placeholder="Optional"
-                  className="field"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
-                  <Calendar className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
-                  Expires in days
-                </span>
-                <input
-                  type="number"
-                  min="1"
-                  value={options.expiresIn}
-                  onChange={(event) =>
-                    updateOption("expiresIn", event.target.value)
-                  }
-                  placeholder="7"
-                  className="field tabular-nums"
-                />
-              </label>
-            </div>
+          {!user && (
+            <span className="shrink-0 rounded-md border border-[var(--hairline-strong)] bg-white/80 px-2 py-0.5 font-mono text-[12px] text-[var(--ink-primary)] tabular-nums">
+              {guestCount}/{GUEST_SHORTEN_LIMIT} free
+            </span>
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="btn-primary w-full"
-        >
-          {loading ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              Creating link
-            </>
-          ) : (
-            "Shorten URL"
-          )}
-        </button>
-      </form>
+        {!user && (
+          <div className="mt-3 space-y-1.5">
+            <div
+              className="grid grid-cols-5 gap-1.5"
+              role="progressbar"
+              aria-valuenow={guestCount}
+              aria-valuemin={0}
+              aria-valuemax={GUEST_SHORTEN_LIMIT}
+              aria-label="Free guest short links used"
+            >
+              {Array.from({ length: GUEST_SHORTEN_LIMIT }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 rounded-full transition-colors duration-150 ${
+                    idx < guestCount
+                      ? "bg-[var(--accent)]"
+                      : "bg-[rgba(17,24,39,0.12)]"
+                  }`}
+                />
+              ))}
+            </div>
+            <p className="text-[12px] text-[var(--ink-secondary)]">
+              {isGuestBlocked
+                ? "Guest trial finished — create a free account to continue"
+                : `${remainingGuestLinks} free ${
+                    remainingGuestLinks === 1 ? "link" : "links"
+                  } remaining before sign up`}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="p-6">
+        {isGuestBlocked ? (
+          <div className="space-y-4 rounded-xl border border-[var(--hairline-strong)] bg-white p-5">
+            <div>
+              <h3 className="text-[16px] font-medium text-[var(--ink-primary)]">
+                5 of 5 free links used
+              </h3>
+              <p className="mt-1 text-[14px] leading-[1.55] text-[var(--ink-secondary)]">
+                Sign up for a free account to shorten unlimited URLs, edit or
+                delete links, and view click analytics.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <RouterLink to="/register" className="btn-primary btn-sm">
+                Create free account
+                <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              </RouterLink>
+              <RouterLink to="/login" className="btn-secondary btn-sm">
+                Sign in
+              </RouterLink>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-secondary)]">
+                Destination URL
+              </span>
+              <div className="relative">
+                <Link2
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                  strokeWidth={1.5}
+                />
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(event) => setUrl(event.target.value)}
+                  placeholder="https://example.com/campaigns/launch"
+                  className="field pl-9"
+                  required
+                />
+              </div>
+            </label>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                aria-expanded={showAdvanced}
+                className="inline-flex items-center gap-2 rounded-md py-1 text-[13px] font-medium text-[var(--accent)] transition-colors duration-150 hover:text-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+                Optional slug, password, and expiry
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-150 ${
+                    showAdvanced ? "rotate-180" : ""
+                  }`}
+                  strokeWidth={1.5}
+                />
+              </button>
+
+              {showAdvanced && (
+                <div className="animate-rise mt-3 grid gap-3 rounded-xl border border-[var(--hairline)] bg-[#e8efee] p-3.5 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
+                      Custom alias
+                    </span>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-[var(--ink-muted)]">
+                        /
+                      </span>
+                      <input
+                        type="text"
+                        value={options.customAlias}
+                        onChange={(event) =>
+                          updateOption("customAlias", event.target.value)
+                        }
+                        placeholder="spring-sale"
+                        className="field pl-7 font-mono text-[13px]"
+                      />
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                      <Lock
+                        className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                        strokeWidth={1.5}
+                      />
+                      Password
+                    </span>
+                    <input
+                      type="password"
+                      value={options.password}
+                      onChange={(event) =>
+                        updateOption("password", event.target.value)
+                      }
+                      placeholder="Optional"
+                      className="field"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                      <Calendar
+                        className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                        strokeWidth={1.5}
+                      />
+                      Expires in days
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={options.expiresIn}
+                      onChange={(event) =>
+                        updateOption("expiresIn", event.target.value)
+                      }
+                      placeholder="7"
+                      className="field tabular-nums"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <button type="submit" disabled={loading} className="btn-primary w-full">
+              {loading ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Creating link
+                </>
+              ) : (
+                "Shorten URL"
+              )}
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
