@@ -2,10 +2,13 @@ import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import {
+  BookOpen,
+  Layers,
   LayoutDashboard,
   Link2,
   LogOut,
   Menu,
+  PlusCircle,
   User,
   X,
 } from "lucide-react";
@@ -29,6 +32,15 @@ export default function NavBar() {
   const navigate = useNavigate();
   const [menuPath, setMenuPath] = useState(null);
   const showMobileMenu = menuPath === location.pathname;
+
+  const publicLinks = useMemo(
+    () => [
+      { path: "/", label: "Shorten", icon: PlusCircle },
+      { path: "/features", label: "Features", icon: Layers },
+      { path: "/how-it-works", label: "How it works", icon: BookOpen },
+    ],
+    [],
+  );
 
   const navLinks = useMemo(() => {
     if (!user) return [];
@@ -57,7 +69,7 @@ export default function NavBar() {
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[var(--bg-chrome)]/95 text-white backdrop-blur-md">
       <div className="app-page">
         <div className="flex h-16 items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-5">
             <Link
               to="/"
               className="inline-flex items-center gap-2.5 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--marker)]"
@@ -71,26 +83,36 @@ export default function NavBar() {
             </Link>
 
             <nav
-              className="hidden items-center gap-1 md:flex"
+              className="hidden items-center gap-1 lg:flex"
               aria-label="Sections"
             >
-              <a
-                href="/#features"
-                className="rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
-              >
-                Features
-              </a>
-              <a
-                href="/#how"
-                className="rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
-              >
-                How it works
-              </a>
+              {publicLinks.map((item) => {
+                const Icon = item.icon;
+                const active = location.pathname === item.path;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium transition-colors duration-150 ${
+                      active
+                        ? "border border-white/15 bg-white/12 text-white"
+                        : "border border-transparent text-[#c5d4d2] hover:bg-white/8 hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className="h-3.5 w-3.5 text-[#9fb6b3]"
+                      strokeWidth={1.5}
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+
               <a
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium text-[#c5d4d2] transition-colors duration-150 hover:bg-white/8 hover:text-white"
               >
                 <GitHubIcon className="h-4 w-4" />
                 GitHub
@@ -98,7 +120,7 @@ export default function NavBar() {
             </nav>
           </div>
 
-          <nav className="hidden items-center gap-2 md:flex" aria-label="Account">
+          <nav className="hidden items-center gap-2 lg:flex" aria-label="Account">
             {user ? (
               <>
                 <div className="flex items-center gap-1">
@@ -176,7 +198,7 @@ export default function NavBar() {
                 prev === location.pathname ? null : location.pathname,
               )
             }
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition-colors duration-150 hover:bg-white/15 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition-colors duration-150 hover:bg-white/15 lg:hidden"
             aria-label="Toggle navigation"
             aria-expanded={showMobileMenu}
           >
@@ -189,29 +211,38 @@ export default function NavBar() {
         </div>
 
         {showMobileMenu && (
-          <div className="mb-4 rounded-xl border border-white/15 bg-[#15312e] p-3 text-white md:hidden">
+          <div className="mb-4 rounded-xl border border-white/15 bg-[#15312e] p-3 text-white lg:hidden">
             <div className="mb-2 space-y-1 border-b border-white/10 pb-2">
-              <a
-                href="/#features"
-                onClick={() => setMenuPath(null)}
-                className="flex h-9 items-center rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
-              >
-                Features
-              </a>
-              <a
-                href="/#how"
-                onClick={() => setMenuPath(null)}
-                className="flex h-9 items-center rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
-              >
-                How it works
-              </a>
+              {publicLinks.map((item) => {
+                const Icon = item.icon;
+                const active = location.pathname === item.path;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setMenuPath(null)}
+                    className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium ${
+                      active
+                        ? "bg-white/12 text-white"
+                        : "text-[#d2e0de] hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon
+                      className="h-4 w-4 text-[#9fb6b3]"
+                      strokeWidth={1.5}
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+
               <a
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
+                className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-[#d2e0de] hover:bg-white/10"
               >
-                <GitHubIcon className="h-4 w-4" />
+                <GitHubIcon className="h-4 w-4 text-[#9fb6b3]" />
                 GitHub
               </a>
             </div>
@@ -238,6 +269,7 @@ export default function NavBar() {
                     <Link
                       key={link.path}
                       to={link.path}
+                      onClick={() => setMenuPath(null)}
                       className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium ${
                         active
                           ? "bg-white/12 text-white"

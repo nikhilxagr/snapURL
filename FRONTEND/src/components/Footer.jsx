@@ -46,20 +46,20 @@ export default function Footer() {
               </h3>
               <ul className="mt-3 space-y-2.5 text-[14px] text-[var(--ink-secondary)]">
                 <li>
-                  <a
-                    href="/#features"
+                  <Link
+                    to="/features"
                     className="transition-colors duration-150 hover:text-[var(--ink-primary)]"
                   >
                     Features
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a
-                    href="/#how"
+                  <Link
+                    to="/how-it-works"
                     className="transition-colors duration-150 hover:text-[var(--ink-primary)]"
                   >
                     How it works
-                  </a>
+                  </Link>
                 </li>
                 {user ? (
                   <>

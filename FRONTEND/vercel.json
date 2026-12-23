@@ -5,6 +5,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/features",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/how-it-works",
+      "destination": "/index.html"
+    },
+    {
       "source": "/login/:path*",
       "destination": "/index.html"
     },

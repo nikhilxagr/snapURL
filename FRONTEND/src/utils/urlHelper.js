@@ -1,6 +1,8 @@
 export const RESERVED_ALIASES = new Set([
   "api",
   "health",
+  "features",
+  "how-it-works",
   "login",
   "register",
   "sign-in",
