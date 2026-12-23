@@ -42,23 +42,23 @@ export default function UrlResult({ data }) {
   };
 
   return (
-    <div className="surface-card animate-rise p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <div className="animate-rise overflow-hidden rounded-2xl border border-black/15 bg-[var(--bg-card-tint)] text-[var(--ink-primary)] shadow-[var(--shadow-md)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] bg-[#e3f0ee] px-6 py-3.5">
         <div className="flex items-center gap-2">
           <span
             className="h-2 w-2 rounded-full bg-[var(--positive)]"
             aria-hidden="true"
           />
-          <h3 className="text-[16px] font-medium text-[var(--ink-primary)]">
+          <h3 className="text-[15px] font-medium text-[var(--ink-primary)]">
             Link ready
           </h3>
         </div>
-        <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+        <span className="font-mono text-[12px] text-[var(--accent)]">
           /{data.customAlias || data.shortId}
         </span>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 p-6">
         <div>
           <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
             Short URL
@@ -86,7 +86,7 @@ export default function UrlResult({ data }) {
           </div>
         </div>
 
-        <div className="raised-panel flex items-center justify-between gap-3 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-white px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-[12px] text-[var(--ink-muted)]">Destination</p>
             <p className="truncate text-[13px] text-[var(--ink-secondary)]">
@@ -97,7 +97,7 @@ export default function UrlResult({ data }) {
             href={originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="icon-btn shrink-0 border border-[var(--hairline-strong)] bg-[var(--bg-surface)]"
+            className="icon-btn shrink-0 border border-[var(--hairline-strong)] bg-[var(--bg-card-tint)]"
             title="Open destination URL"
             aria-label="Open destination URL"
           >
@@ -126,20 +126,20 @@ export default function UrlResult({ data }) {
             </button>
           </div>
         )}
-      </div>
 
-      {showQR && data.qrCode && (
-        <div className="raised-panel mt-4 p-4 text-center">
-          <img
-            src={data.qrCode}
-            alt={`QR code for ${shortUrl}`}
-            className="mx-auto h-44 w-44 rounded-lg border border-[var(--hairline)] bg-white p-2"
-          />
-          <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
-            Scan to open short link
-          </p>
-        </div>
-      )}
+        {showQR && data.qrCode && (
+          <div className="rounded-xl border border-[var(--hairline)] bg-white p-4 text-center">
+            <img
+              src={data.qrCode}
+              alt={`QR code for ${shortUrl}`}
+              className="mx-auto h-44 w-44 rounded-lg border border-[var(--hairline)] bg-white p-2"
+            />
+            <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
+              Scan to open short link
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
