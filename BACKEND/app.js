@@ -9,6 +9,8 @@ import { redirectFromShortUrl } from "./src/controller/short_Url.controller.js";
 import { errorHandler } from "./src/utils/errorHandler.js";
 import cors from "cors";
 import { attachUser } from "./src/utils/attachUser.js";
+import { clerkMiddleware } from "@clerk/express";
+import { isClerkConfigured } from "./src/utils/clerkUserSync.js";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -132,6 +134,13 @@ app.use("/api", (req, res, next) => {
     message:
       "Database is unavailable. Check MongoDB connection (Atlas IP whitelist) and try again.",
   });
+});
+
+const activeClerkMiddleware = isClerkConfigured() ? clerkMiddleware() : null;
+
+app.use((req, res, next) => {
+  if (!activeClerkMiddleware) return next();
+  return activeClerkMiddleware(req, res, next);
 });
 
 app.use(attachUser);

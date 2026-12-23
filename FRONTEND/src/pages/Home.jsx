@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { ArrowRight, Check, Lock } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import CreateUrlForm from "../components/CreateUrlForm";
 import GitHubIcon from "../components/GitHubIcon";
 import UrlResult from "../components/UrlResult";

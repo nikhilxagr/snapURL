@@ -1,17 +1,63 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import api, { setStoredAuthToken } from "../services/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useAuth as useClerkAuth,
+  useClerk,
+  useUser,
+} from "@clerk/react";
+import api, { setAuthTokenProvider, setStoredAuthToken } from "../services/api";
+import { AuthContext, CLERK_PUBLISHABLE_KEY } from "./useAuth";
 
-const AuthContext = createContext();
+function ClerkAuthProvider({ children }) {
+  const { isLoaded: authLoaded, isSignedIn, getToken } = useClerkAuth();
+  const { isLoaded: userLoaded, user: clerkUser } = useUser();
+  const { signOut } = useClerk();
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+  useEffect(() => {
+    setAuthTokenProvider(() => getToken());
+    return () => setAuthTokenProvider(null);
+  }, [getToken]);
 
-export const AuthProvider = ({ children }) => {
+  const user = useMemo(() => {
+    if (!isSignedIn || !clerkUser) return null;
+    const primaryEmail =
+      clerkUser.primaryEmailAddress?.emailAddress ||
+      clerkUser.emailAddresses?.[0]?.emailAddress ||
+      "";
+    const fullName =
+      clerkUser.fullName ||
+      [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+      clerkUser.username ||
+      primaryEmail.split("@")[0] ||
+      "Account";
+
+    return {
+      id: clerkUser.id,
+      name: fullName,
+      email: primaryEmail,
+      avatar: clerkUser.imageUrl,
+    };
+  }, [isSignedIn, clerkUser]);
+
+  const loading = !authLoaded || (Boolean(isSignedIn) && !userLoaded);
+
+  const logout = useCallback(async () => {
+    await signOut();
+  }, [signOut]);
+
+  const value = useMemo(
+    () => ({
+      user,
+      loading,
+      logout,
+      isClerkEnabled: true,
+    }),
+    [user, loading, logout],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+function LegacyAuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -23,7 +69,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.get("/auth/me");
       setUser(response.data?.user || null);
-    } catch (error) {
+    } catch {
       setStoredAuthToken("");
       setUser(null);
     } finally {
@@ -67,7 +113,15 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     checkAuth,
+    isClerkEnabled: false,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export const AuthProvider = ({ children }) => {
+  if (CLERK_PUBLISHABLE_KEY) {
+    return <ClerkAuthProvider>{children}</ClerkAuthProvider>;
+  }
+  return <LegacyAuthProvider>{children}</LegacyAuthProvider>;
 };

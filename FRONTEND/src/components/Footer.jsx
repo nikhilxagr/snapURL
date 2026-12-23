@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Link2 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import GitHubIcon from "./GitHubIcon";
 
 const GITHUB_PROFILE_URL = "https://github.com/nikhilxagr";

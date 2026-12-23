@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { UserButton } from "@clerk/react";
 import {
   LayoutDashboard,
   Link2,
@@ -9,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import GitHubIcon from "./GitHubIcon";
 
 const GITHUB_REPO_URL = "https://github.com/nikhilxagr/snapurl-URL-SHORTNER";
@@ -23,7 +24,7 @@ function isActivePath(currentPath, targetPath) {
 }
 
 export default function NavBar() {
-  const { user, logout } = useAuth();
+  const { user, logout, isClerkEnabled } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [menuPath, setMenuPath] = useState(null);
@@ -125,20 +126,32 @@ export default function NavBar() {
                 </div>
 
                 <div className="ml-2 flex items-center gap-3 border-l border-white/15 pl-4">
-                  <span className="inline-flex items-center gap-2 text-sm text-[#c5d4d2]">
-                    <User className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
-                    <span className="max-w-32 truncate font-medium text-white">
-                      {user.name}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 bg-white/8 px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/15"
-                  >
-                    <LogOut className="h-4 w-4 text-[#c5d4d2]" strokeWidth={1.5} />
-                    Sign out
-                  </button>
+                  {isClerkEnabled ? (
+                    <UserButton afterSignOutUrl="/" />
+                  ) : (
+                    <>
+                      <span className="inline-flex items-center gap-2 text-sm text-[#c5d4d2]">
+                        <User
+                          className="h-4 w-4 text-[#9fb6b3]"
+                          strokeWidth={1.5}
+                        />
+                        <span className="max-w-32 truncate font-medium text-white">
+                          {user.name}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 bg-white/8 px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-white/15"
+                      >
+                        <LogOut
+                          className="h-4 w-4 text-[#c5d4d2]"
+                          strokeWidth={1.5}
+                        />
+                        Sign out
+                      </button>
+                    </>
+                  )}
                 </div>
               </>
             ) : (
@@ -205,11 +218,17 @@ export default function NavBar() {
 
             {user ? (
               <div className="space-y-1">
-                <div className="mb-2 flex items-center gap-2 px-2 py-1 text-sm">
-                  <User className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
-                  <span className="truncate font-medium text-white">
-                    {user.name}
+                <div className="mb-2 flex items-center justify-between gap-2 px-2 py-1 text-sm">
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <User
+                      className="h-4 w-4 text-[#9fb6b3]"
+                      strokeWidth={1.5}
+                    />
+                    <span className="truncate font-medium text-white">
+                      {user.name}
+                    </span>
                   </span>
+                  {isClerkEnabled && <UserButton afterSignOutUrl="/" />}
                 </div>
 
                 {navLinks.map((link) => {
@@ -225,7 +244,10 @@ export default function NavBar() {
                           : "text-[#d2e0de] hover:bg-white/10"
                       }`}
                     >
-                      <Icon className="h-4 w-4 text-[#9fb6b3]" strokeWidth={1.5} />
+                      <Icon
+                        className="h-4 w-4 text-[#9fb6b3]"
+                        strokeWidth={1.5}
+                      />
                       {link.label}
                     </Link>
                   );
@@ -236,7 +258,10 @@ export default function NavBar() {
                   onClick={handleLogout}
                   className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg border border-white/20 px-2.5 text-sm font-medium text-white"
                 >
-                  <LogOut className="h-4 w-4 text-[#c5d4d2]" strokeWidth={1.5} />
+                  <LogOut
+                    className="h-4 w-4 text-[#c5d4d2]"
+                    strokeWidth={1.5}
+                  />
                   Sign out
                 </button>
               </div>

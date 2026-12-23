@@ -1,12 +1,14 @@
-import React from "react";
+import { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
 } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./context/AuthContext";
+import { queryClient } from "./lib/queryClient";
 import PrivateRoute from "./components/PrivateRoute";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
@@ -15,62 +17,72 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import MyLinks from "./pages/MyLinks";
 import LinkDetails from "./pages/LinkDetails";
+import api from "./services/api";
 
 function App() {
+  useEffect(() => {
+    // Non-blocking background ping so Render begins warming up on initial visit.
+    api.get("/health").catch(() => {});
+  }, []);
+
   return (
-    <AuthProvider>
-      <Router>
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: "#111827",
-              color: "#f5f7fa",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
-              borderRadius: "10px",
-              fontSize: "14px",
-              padding: "10px 14px",
-            },
-          }}
-        />
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <Router>
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              duration: 3000,
+              style: {
+                background: "#111827",
+                color: "#f5f7fa",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                borderRadius: "10px",
+                fontSize: "14px",
+                padding: "10px 14px",
+              },
+            }}
+          />
 
-        <Routes>
-          <Route path="/" element={<Layout />}>
-            <Route index element={<Home />} />
-            <Route path="login" element={<Login />} />
-            <Route path="register" element={<Register />} />
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="login/*" element={<Login />} />
+              <Route path="register/*" element={<Register />} />
+              <Route path="sign-in/*" element={<Login />} />
+              <Route path="sign-up/*" element={<Register />} />
 
-            <Route
-              path="dashboard"
-              element={
-                <PrivateRoute>
-                  <Dashboard />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="my-links"
-              element={
-                <PrivateRoute>
-                  <MyLinks />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="link/:id"
-              element={
-                <PrivateRoute>
-                  <LinkDetails />
-                </PrivateRoute>
-              }
-            />
+              <Route
+                path="dashboard"
+                element={
+                  <PrivateRoute>
+                    <Dashboard />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="my-links"
+                element={
+                  <PrivateRoute>
+                    <MyLinks />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="link/:id"
+                element={
+                  <PrivateRoute>
+                    <LinkDetails />
+                  </PrivateRoute>
+                }
+              />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </Router>
-    </AuthProvider>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Router>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 

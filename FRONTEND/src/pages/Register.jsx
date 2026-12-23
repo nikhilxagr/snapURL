@@ -1,16 +1,45 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { SignUp } from "@clerk/react";
 import { Lock, Mail, User } from "lucide-react";
 import toast from "react-hot-toast";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
+
+const clerkAppearance = {
+  variables: {
+    colorPrimary: "#0f766e",
+    colorText: "#111827",
+    colorTextSecondary: "#475569",
+    colorBackground: "#ffffff",
+    borderRadius: "12px",
+    fontFamily: '"Instrument Sans", sans-serif',
+  },
+  elements: {
+    cardBox: "shadow-sm border border-[rgba(17,24,39,0.09)] rounded-2xl",
+  },
+};
 
 export default function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, isClerkEnabled } = useAuth();
   const navigate = useNavigate();
+
+  if (isClerkEnabled) {
+    return (
+      <div className="flex justify-center pt-6 sm:pt-10">
+        <SignUp
+          path="/register"
+          routing="path"
+          signInUrl="/login"
+          fallbackRedirectUrl="/dashboard"
+          appearance={clerkAppearance}
+        />
+      </div>
+    );
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault();

@@ -8,6 +8,12 @@ const baseURL = trimmedApiBase.endsWith("/api")
 
 export const AUTH_TOKEN_KEY = "snapurl_access_token";
 
+let authTokenProvider = null;
+
+export const setAuthTokenProvider = (provider) => {
+  authTokenProvider = typeof provider === "function" ? provider : null;
+};
+
 export const getStoredAuthToken = () => {
   if (typeof window === "undefined") return "";
   return window.localStorage.getItem(AUTH_TOKEN_KEY) || "";
@@ -39,13 +45,28 @@ const isAuthEndpoint = (url = "") => {
 const isAuthPage = () => {
   if (typeof window === "undefined") return false;
   const path = window.location.pathname;
-  return path === "/login" || path === "/register";
+  return (
+    path.startsWith("/login") ||
+    path.startsWith("/register") ||
+    path.startsWith("/sign-in") ||
+    path.startsWith("/sign-up")
+  );
 };
 
 // Request interceptor
 api.interceptors.request.use(
-  (config) => {
-    const token = getStoredAuthToken();
+  async (config) => {
+    let token = "";
+    if (authTokenProvider) {
+      try {
+        token = (await authTokenProvider()) || "";
+      } catch {
+        token = "";
+      }
+    } else {
+      token = getStoredAuthToken();
+    }
+
     if (token) {
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
@@ -59,15 +80,12 @@ api.interceptors.request.use(
 
 // Response interceptor
 api.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !authTokenProvider) {
       setStoredAuthToken("");
       const requestUrl = error.config?.url || "";
 
-      // Avoid redirect loops for auth probe endpoints.
       if (!isAuthEndpoint(requestUrl) && !isAuthPage()) {
         window.location.assign("/login");
       }
