@@ -1,32 +1,159 @@
-import { nanoid } from "nanoid";
 import ShortUrl from "../models/short_url.model.js";
 import QRCode from "qrcode";
 import validator from "validator";
 import UAParser from "ua-parser-js";
 import bcrypt from "bcryptjs";
 
-// Create shortened URL
 const GUEST_SHORTEN_LIMIT = 5;
 const GUEST_COOKIE_NAME = "snapurl_guest_count";
+const CACHE_TTL_MS = 60 * 1000;
+const CACHE_MAX_ITEMS = 1000;
+const RESERVED_ALIASES = new Set([
+  "api",
+  "health",
+  "login",
+  "register",
+  "sign-in",
+  "sign-up",
+  "dashboard",
+  "my-links",
+  "link",
+  "assets",
+  "favicon",
+  "robots",
+  "sitemap",
+]);
 
+// Lightweight in-memory redirect cache to avoid repeated DB lookups on hot links.
+const redirectCache = new Map();
+
+function getCachedLink(slug) {
+  const entry = redirectCache.get(slug);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAtMs) {
+    redirectCache.delete(slug);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedLink(slug, doc) {
+  if (!slug || !doc) return;
+  if (redirectCache.size >= CACHE_MAX_ITEMS) {
+    const oldestKey = redirectCache.keys().next().value;
+    if (oldestKey) redirectCache.delete(oldestKey);
+  }
+  redirectCache.set(slug, {
+    data: {
+      _id: doc._id,
+      originalUrl: doc.originalUrl,
+      shortId: doc.shortId,
+      customAlias: doc.customAlias,
+      isActive: doc.isActive,
+      isDeleted: doc.isDeleted,
+      expiresAt: doc.expiresAt,
+      maxClicks: doc.maxClicks,
+      clicks: doc.clicks,
+      hasPassword: Boolean(doc.password),
+    },
+    expiresAtMs: Date.now() + CACHE_TTL_MS,
+  });
+}
+
+function invalidateCachedLink(doc) {
+  if (!doc) return;
+  if (doc.shortId) redirectCache.delete(doc.shortId);
+  if (doc.customAlias) redirectCache.delete(doc.customAlias);
+}
+
+function resolveBaseUrl(req) {
+  const configured = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  if (configured) return configured;
+
+  const host = req.get("host");
+  if (host) return `${req.protocol}://${host}`;
+  return "http://localhost:3000";
+}
+
+function escapeHtml(value = "") {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderStatusHtml({ title, message, slug, showPasswordForm = false, errorText = "" }) {
+  const safeSlug = escapeHtml(slug);
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+  const safeError = escapeHtml(errorText);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle} | snapURL</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #eaeff0; color: #111827; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .card { width: 100%; max-width: 420px; background: #ffffff; border: 1px solid rgba(17,24,39,0.1); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 28px rgba(15,36,34,0.08); }
+    .head { background: #133c37; color: #ffffff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 600; font-size: 16px; }
+    .slug { font-family: ui-monospace, monospace; font-size: 12px; color: #9fbab5; }
+    .body { padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+    p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #475569; }
+    .err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+    input { width: 100%; box-sizing: border-box; height: 40px; border-radius: 8px; border: 1px solid rgba(17,24,39,0.18); padding: 0 12px; font-size: 14px; margin-bottom: 12px; }
+    button, a.btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; height: 42px; border-radius: 8px; border: 0; background: #0f766e; color: #ffffff; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <span class="brand">snapURL</span>
+      <span class="slug">snapurl/${safeSlug}</span>
+    </div>
+    <div class="body">
+      <h1>${safeTitle}</h1>
+      <p>${safeMessage}</p>
+      ${safeError ? `<div class="err">${safeError}</div>` : ""}
+      ${
+        showPasswordForm
+          ? `<form method="GET" action="/${safeSlug}">
+              <input type="password" name="password" placeholder="Enter link password" required autofocus />
+              <button type="submit">Unlock destination</button>
+            </form>`
+          : `<a class="btn" href="${escapeHtml(process.env.FRONTEND_URL || "/")}">Go to snapURL</a>`
+      }
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+// Create shortened URL
 export const createShortUrl = async (req, res, next) => {
-    const rawGuestCount = Number.parseInt(
-      req.cookies?.[GUEST_COOKIE_NAME] || "0",
-      10,
-    );
-    const guestCount =
-      Number.isFinite(rawGuestCount) && rawGuestCount > 0 ? rawGuestCount : 0;
+  const rawGuestCount = Number.parseInt(
+    req.cookies?.[GUEST_COOKIE_NAME] || "0",
+    10,
+  );
+  const guestCount =
+    Number.isFinite(rawGuestCount) && rawGuestCount > 0 ? rawGuestCount : 0;
 
-    if (!req.user && guestCount >= GUEST_SHORTEN_LIMIT) {
-      return res.status(403).json({
-        status: "error",
-        code: "GUEST_LIMIT_REACHED",
-        message:
-          "Free guest limit of 5 links reached. Sign up to keep shortening URLs.",
-        limit: GUEST_SHORTEN_LIMIT,
-        used: guestCount,
-      });
-    }
+  if (!req.user && guestCount >= GUEST_SHORTEN_LIMIT) {
+    return res.status(403).json({
+      status: "error",
+      code: "GUEST_LIMIT_REACHED",
+      message:
+        "Free guest limit of 5 links reached. Sign up to keep shortening URLs.",
+      limit: GUEST_SHORTEN_LIMIT,
+      used: guestCount,
+    });
+  }
+
   try {
     const {
       originalUrl,
@@ -39,26 +166,48 @@ export const createShortUrl = async (req, res, next) => {
       tags,
     } = req.body;
 
-    // Validation
-    if (!originalUrl) {
+    const normalizedUrl = typeof originalUrl === "string" ? originalUrl.trim() : "";
+    if (!normalizedUrl) {
       return res.status(400).json({
         status: "error",
         message: "Original URL is required",
       });
     }
 
-    if (!validator.isURL(originalUrl, { require_protocol: true })) {
+    if (
+      !validator.isURL(normalizedUrl, {
+        protocols: ["http", "https"],
+        require_protocol: true,
+      })
+    ) {
       return res.status(400).json({
         status: "error",
         message:
-          "Invalid URL format. Must include protocol (http:// or https://)",
+          "Invalid URL format. Must start with http:// or https://",
       });
     }
 
-    // Check if custom alias is already taken
-    if (customAlias) {
+    const normalizedAlias =
+      typeof customAlias === "string" ? customAlias.trim().toLowerCase() : "";
+
+    if (normalizedAlias) {
+      if (!/^[a-z0-9-_]{2,40}$/.test(normalizedAlias)) {
+        return res.status(400).json({
+          status: "error",
+          message:
+            "Custom alias must be 2–40 characters using letters, numbers, hyphens, or underscores",
+        });
+      }
+
+      if (RESERVED_ALIASES.has(normalizedAlias)) {
+        return res.status(409).json({
+          status: "error",
+          message: "That alias is reserved. Please choose another slug.",
+        });
+      }
+
       const existing = await ShortUrl.findOne({
-        $or: [{ customAlias }, { shortId: customAlias }],
+        $or: [{ customAlias: normalizedAlias }, { shortId: normalizedAlias }],
         isDeleted: false,
       });
 
@@ -70,24 +219,33 @@ export const createShortUrl = async (req, res, next) => {
       }
     }
 
-    // Calculate expiration date
+    // Calculate expiration date (clamped 1..3650 days)
     let expiresAt = null;
-    if (expiresIn && expiresIn > 0) {
-      expiresAt = new Date(Date.now() + expiresIn * 24 * 60 * 60 * 1000);
+    if (expiresIn !== undefined && expiresIn !== "" && expiresIn !== null) {
+      const parsedDays = Number.parseInt(expiresIn, 10);
+      if (!Number.isFinite(parsedDays) || parsedDays < 1 || parsedDays > 3650) {
+        return res.status(400).json({
+          status: "error",
+          message: "Expiration days must be between 1 and 3650",
+        });
+      }
+      expiresAt = new Date(Date.now() + parsedDays * 24 * 60 * 60 * 1000);
     }
 
     // Hash password if provided
     let hashedPassword = null;
-    if (password) {
-      hashedPassword = await bcrypt.hash(password, 10);
+    if (typeof password === "string" && password.trim()) {
+      hashedPassword = await bcrypt.hash(password.trim(), 10);
     }
 
-    // Create short URL document
     const shortUrl = new ShortUrl({
-      originalUrl,
-      customAlias: customAlias || undefined,
-      title: title || undefined,
-      description: description || undefined,
+      originalUrl: normalizedUrl,
+      customAlias: normalizedAlias || undefined,
+      title: typeof title === "string" && title.trim() ? title.trim().slice(0, 100) : undefined,
+      description:
+        typeof description === "string" && description.trim()
+          ? description.trim().slice(0, 500)
+          : undefined,
       userId: req.user?._id,
       expiresAt,
       password: hashedPassword,
@@ -97,15 +255,14 @@ export const createShortUrl = async (req, res, next) => {
 
     await shortUrl.save();
 
-    // Generate QR code
-    const baseUrl = (process.env.APP_URL || "http://localhost:3000").replace(
-      /\/+$/,
-      "",
-    );
-    const shortLink = `${baseUrl}/${shortUrl.customAlias || shortUrl.shortId}`;
+    const baseUrl = resolveBaseUrl(req);
+    const slug = shortUrl.customAlias || shortUrl.shortId;
+    const shortLink = `${baseUrl}/${slug}`;
     const qrCodeDataUrl = await QRCode.toDataURL(shortLink);
     shortUrl.qrCode = qrCodeDataUrl;
     await shortUrl.save();
+
+    setCachedLink(slug, shortUrl);
 
     let guestQuota = null;
     if (!req.user) {
@@ -123,9 +280,11 @@ export const createShortUrl = async (req, res, next) => {
     res.status(201).json({
       status: "success",
       data: {
+        _id: shortUrl._id,
         originalUrl: shortUrl.originalUrl,
         shortUrl: shortLink,
-        shortId: shortUrl.customAlias || shortUrl.shortId,
+        shortId: slug,
+        customAlias: shortUrl.customAlias || null,
         qrCode: qrCodeDataUrl,
         title: shortUrl.title,
         description: shortUrl.description,
@@ -144,60 +303,137 @@ export const redirectFromShortUrl = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { password } = req.query;
+    const slug = typeof id === "string" ? id.trim() : "";
+    const wantsHtml = Boolean(req.accepts("html") && !req.xhr);
 
-    const shortUrl = await ShortUrl.findOne({
-      $or: [{ shortId: id }, { customAlias: id }],
-      isDeleted: false,
-    }).select("+password");
+    let shortUrl = getCachedLink(slug);
 
-    if (!shortUrl) {
-      return res.status(404).json({
-        status: "error",
-        message: "Short URL not found",
-      });
-    }
+    if (!shortUrl || shortUrl.hasPassword) {
+      const dbDoc = await ShortUrl.findOne({
+        $or: [{ shortId: slug }, { customAlias: slug.toLowerCase() }],
+        isDeleted: false,
+      }).select("+password originalUrl shortId customAlias isActive isDeleted expiresAt maxClicks clicks");
 
-    // Check if URL can be accessed
-    if (!shortUrl.canAccess()) {
-      let message = "This link is no longer available";
-      if (shortUrl.isExpired()) message = "This link has expired";
-      if (shortUrl.hasReachedMaxClicks())
-        message = "This link has reached its maximum number of clicks";
-      if (!shortUrl.isActive) message = "This link has been deactivated";
-
-      return res.status(410).json({
-        status: "error",
-        message,
-      });
-    }
-
-    // Check password protection
-    if (shortUrl.password) {
-      if (!password) {
-        return res.status(401).json({
+      if (!dbDoc) {
+        if (wantsHtml) {
+          return res.status(404).send(
+            renderStatusHtml({
+              title: "Link not found",
+              message: "This short link does not exist or has been removed.",
+              slug,
+            }),
+          );
+        }
+        return res.status(404).json({
           status: "error",
-          message: "This link is password protected",
-          requiresPassword: true,
+          message: "Short URL not found",
         });
       }
 
-      const isValidPassword = await bcrypt.compare(password, shortUrl.password);
-      if (!isValidPassword) {
-        return res.status(401).json({
-          status: "error",
-          message: "Incorrect password",
-          requiresPassword: true,
-        });
+      if (!dbDoc.canAccess()) {
+        invalidateCachedLink(dbDoc);
+        let message = "This link is no longer available";
+        if (dbDoc.isExpired()) message = "This link has expired";
+        if (dbDoc.hasReachedMaxClicks())
+          message = "This link has reached its maximum number of clicks";
+        if (!dbDoc.isActive) message = "This link has been deactivated";
+
+        if (wantsHtml) {
+          return res.status(410).send(
+            renderStatusHtml({
+              title: "Link unavailable",
+              message,
+              slug,
+            }),
+          );
+        }
+        return res.status(410).json({ status: "error", message });
       }
+
+      if (dbDoc.password) {
+        if (!password) {
+          if (wantsHtml) {
+            return res.status(401).send(
+              renderStatusHtml({
+                title: "Password required",
+                message: "Enter the password to continue to the destination URL.",
+                slug,
+                showPasswordForm: true,
+              }),
+            );
+          }
+          return res.status(401).json({
+            status: "error",
+            message: "This link is password protected",
+            requiresPassword: true,
+          });
+        }
+
+        const isValidPassword = await bcrypt.compare(
+          String(password),
+          dbDoc.password,
+        );
+        if (!isValidPassword) {
+          if (wantsHtml) {
+            return res.status(401).send(
+              renderStatusHtml({
+                title: "Password required",
+                message: "Enter the password to continue to the destination URL.",
+                slug,
+                showPasswordForm: true,
+                errorText: "Incorrect password. Please try again.",
+              }),
+            );
+          }
+          return res.status(401).json({
+            status: "error",
+            message: "Incorrect password",
+            requiresPassword: true,
+          });
+        }
+      }
+
+      setCachedLink(slug, dbDoc);
+      shortUrl = {
+        _id: dbDoc._id,
+        originalUrl: dbDoc.originalUrl,
+        isActive: dbDoc.isActive,
+        isDeleted: dbDoc.isDeleted,
+        expiresAt: dbDoc.expiresAt,
+        maxClicks: dbDoc.maxClicks,
+        clicks: dbDoc.clicks,
+      };
+    } else {
+      // Validate cached TTL & click bounds before redirecting
+      const isExpired =
+        shortUrl.expiresAt && new Date() > new Date(shortUrl.expiresAt);
+      const reachedMax =
+        shortUrl.maxClicks && shortUrl.clicks >= shortUrl.maxClicks;
+
+      if (!shortUrl.isActive || shortUrl.isDeleted || isExpired || reachedMax) {
+        redirectCache.delete(slug);
+        const message = isExpired
+          ? "This link has expired"
+          : reachedMax
+            ? "This link has reached its maximum number of clicks"
+            : "This link is no longer available";
+
+        if (wantsHtml) {
+          return res
+            .status(410)
+            .send(renderStatusHtml({ title: "Link unavailable", message, slug }));
+        }
+        return res.status(410).json({ status: "error", message });
+      }
+      shortUrl.clicks += 1;
     }
 
-    // Track analytics
     const parser = new UAParser(req.headers["user-agent"]);
     const result = parser.getResult();
 
     const clickData = {
       timestamp: new Date(),
-      ip: req.ip || req.connection.remoteAddress,
+      ip: req.ip || req.connection?.remoteAddress,
       userAgent: req.headers["user-agent"],
       referer: req.headers.referer || req.headers.referrer || "Direct",
       device: result.device.type || "Desktop",
@@ -205,9 +441,10 @@ export const redirectFromShortUrl = async (req, res, next) => {
       os: result.os.name || "Unknown",
     };
 
-    shortUrl.clicks += 1;
-    shortUrl.clicksData.push(clickData);
-    await shortUrl.save();
+    await ShortUrl.updateOne(
+      { _id: shortUrl._id },
+      { $inc: { clicks: 1 }, $push: { clicksData: clickData } },
+    );
 
     res.redirect(shortUrl.originalUrl);
   } catch (error) {
@@ -237,6 +474,7 @@ export const getUserUrls = async (req, res, next) => {
         { originalUrl: { $regex: search, $options: "i" } },
         { title: { $regex: search, $options: "i" } },
         { customAlias: { $regex: search, $options: "i" } },
+        { shortId: { $regex: search, $options: "i" } },
       ];
     }
 
@@ -250,7 +488,7 @@ export const getUserUrls = async (req, res, next) => {
     const urls = await ShortUrl.find(query)
       .sort({ [sortBy]: sortOrder })
       .skip(skip)
-      .limit(parseInt(limit))
+      .limit(parseInt(limit, 10))
       .select("-clicksData -password");
 
     const total = await ShortUrl.countDocuments(query);
@@ -260,8 +498,8 @@ export const getUserUrls = async (req, res, next) => {
       data: {
         urls,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page: parseInt(page, 10),
+          limit: parseInt(limit, 10),
           total,
           pages: Math.ceil(total / limit),
         },
@@ -324,6 +562,7 @@ export const updateUrl = async (req, res, next) => {
     if (tags !== undefined) shortUrl.tags = tags;
 
     await shortUrl.save();
+    invalidateCachedLink(shortUrl);
 
     res.status(200).json({
       status: "success",
@@ -354,6 +593,7 @@ export const deleteUrl = async (req, res, next) => {
 
     shortUrl.isDeleted = true;
     await shortUrl.save();
+    invalidateCachedLink(shortUrl);
 
     res.status(200).json({
       status: "success",
@@ -382,7 +622,6 @@ export const getUrlStats = async (req, res, next) => {
       });
     }
 
-    // Aggregate statistics
     const deviceStats = {};
     const browserStats = {};
     const osStats = {};
@@ -390,19 +629,11 @@ export const getUrlStats = async (req, res, next) => {
     const dailyClicks = {};
 
     shortUrl.clicksData.forEach((click) => {
-      // Device stats
       deviceStats[click.device] = (deviceStats[click.device] || 0) + 1;
-
-      // Browser stats
       browserStats[click.browser] = (browserStats[click.browser] || 0) + 1;
-
-      // OS stats
       osStats[click.os] = (osStats[click.os] || 0) + 1;
-
-      // Referer stats
       refererStats[click.referer] = (refererStats[click.referer] || 0) + 1;
 
-      // Daily clicks
       const date = click.timestamp.toISOString().split("T")[0];
       dailyClicks[date] = (dailyClicks[date] || 0) + 1;
     });
