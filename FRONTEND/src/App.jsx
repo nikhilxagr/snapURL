@@ -19,6 +19,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import MyLinks from "./pages/MyLinks";
 import LinkDetails from "./pages/LinkDetails";
+import RedirectSlug from "./pages/RedirectSlug";
 import api from "./services/api";
 
 function App() {
@@ -81,6 +82,7 @@ function App() {
                 }
               />
 
+              <Route path=":shortId" element={<RedirectSlug />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

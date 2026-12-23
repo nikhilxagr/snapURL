@@ -4,8 +4,48 @@
   "outputDirectory": "FRONTEND/dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/features",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/how-it-works",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/sign-in/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/sign-up/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/my-links",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/link/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:shortId([a-zA-Z0-9-_]+)",
+      "destination": "https://snapurl-url-shortner.onrender.com/:shortId"
     }
   ]
 }
