@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Calendar,
@@ -7,10 +8,16 @@ import {
   Link2,
   Lock,
   SlidersHorizontal,
+  Tag,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import {
+  formatBrandedSlug,
+  normalizeDestinationUrl,
+  validateCustomAlias,
+} from "../utils/urlHelper";
 
 const GUEST_SHORTEN_LIMIT = 5;
 const GUEST_COUNT_STORAGE_KEY = "snapurl_guest_links_count";
@@ -32,18 +39,21 @@ function saveStoredGuestCount(count) {
 
 export default function CreateUrlForm({ onSuccess }) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
   const [guestCount, setGuestCount] = useState(() => readStoredGuestCount());
   const [options, setOptions] = useState({
     customAlias: "",
+    title: "",
     password: "",
     expiresIn: "",
   });
 
   const isGuestBlocked = !user && guestCount >= GUEST_SHORTEN_LIMIT;
   const remainingGuestLinks = Math.max(0, GUEST_SHORTEN_LIMIT - guestCount);
+  const previewSlug = options.customAlias.trim().toLowerCase() || "your-slug";
 
   const updateOption = (key, value) => {
     setOptions((prev) => ({ ...prev, [key]: value }));
@@ -51,36 +61,43 @@ export default function CreateUrlForm({ onSuccess }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (loading) return;
 
     if (isGuestBlocked) {
       toast.error("Free limit of 5 guest links reached. Sign up to continue.");
       return;
     }
 
-    const normalizedUrl = url.trim();
-    if (!normalizedUrl) {
-      toast.error("Please enter a URL");
+    const urlCheck = normalizeDestinationUrl(url);
+    if (!urlCheck.ok) {
+      toast.error(urlCheck.error);
       return;
     }
 
-    try {
-      new URL(normalizedUrl);
-    } catch {
-      toast.error("Enter a valid URL starting with http:// or https://");
+    const aliasCheck = validateCustomAlias(options.customAlias);
+    if (!aliasCheck.ok) {
+      toast.error(aliasCheck.error);
       return;
+    }
+
+    let parsedExpiry;
+    if (options.expiresIn.trim()) {
+      parsedExpiry = Number.parseInt(options.expiresIn, 10);
+      if (!Number.isFinite(parsedExpiry) || parsedExpiry < 1 || parsedExpiry > 3650) {
+        toast.error("Expiration days must be between 1 and 3650");
+        return;
+      }
     }
 
     setLoading(true);
 
     try {
-      const expiresIn = Number.parseInt(options.expiresIn, 10);
       const payload = {
-        originalUrl: normalizedUrl,
-        ...(options.customAlias.trim() && {
-          customAlias: options.customAlias.trim(),
-        }),
+        originalUrl: urlCheck.url,
+        ...(aliasCheck.alias && { customAlias: aliasCheck.alias }),
+        ...(user && options.title.trim() && { title: options.title.trim() }),
         ...(options.password.trim() && { password: options.password.trim() }),
-        ...(Number.isFinite(expiresIn) && expiresIn > 0 && { expiresIn }),
+        ...(parsedExpiry && { expiresIn: parsedExpiry }),
       };
 
       const response = await api.post("/short_url/create", payload);
@@ -92,13 +109,16 @@ export default function CreateUrlForm({ onSuccess }) {
           Math.min(GUEST_SHORTEN_LIMIT, guestCount + 1);
         setGuestCount(nextCount);
         saveStoredGuestCount(nextCount);
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["my-urls"] });
       }
 
       toast.success("Short link created");
       onSuccess?.(created);
 
       setUrl("");
-      setOptions({ customAlias: "", password: "", expiresIn: "" });
+      setOptions({ customAlias: "", title: "", password: "", expiresIn: "" });
       setShowAdvanced(false);
     } catch (error) {
       if (
@@ -111,6 +131,8 @@ export default function CreateUrlForm({ onSuccess }) {
           error.response.data.message ||
             "Free guest limit of 5 links reached. Sign up to continue.",
         );
+      } else if (error.response?.status === 429) {
+        toast.error("Rate limit reached. Please wait a moment and try again.");
       } else if (!error.response) {
         const apiUrl =
           import.meta.env.VITE_API_URL || "http://localhost:3000/api";
@@ -141,7 +163,11 @@ export default function CreateUrlForm({ onSuccess }) {
               Shorten a link
             </h2>
             <p className="mt-0.5 text-[13px] text-[var(--ink-secondary)]">
-              Paste a destination URL and set optional slug rules.
+              Paste any URL to publish a{" "}
+              <span className="font-mono text-[var(--accent)]">
+                {formatBrandedSlug(previewSlug)}
+              </span>{" "}
+              short link.
             </p>
           </div>
           {!user && (
@@ -207,7 +233,7 @@ export default function CreateUrlForm({ onSuccess }) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-medium text-[var(--ink-secondary)]">
                 Destination URL
@@ -218,10 +244,11 @@ export default function CreateUrlForm({ onSuccess }) {
                   strokeWidth={1.5}
                 />
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
-                  placeholder="https://example.com/campaigns/launch"
+                  placeholder="example.com/campaigns/launch"
                   className="field pl-9"
                   required
                 />
@@ -236,7 +263,9 @@ export default function CreateUrlForm({ onSuccess }) {
                 className="inline-flex items-center gap-2 rounded-md py-1 text-[13px] font-medium text-[var(--accent)] transition-colors duration-150 hover:text-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-                Optional slug, password, and expiry
+                {user
+                  ? "Custom slug, title, password & expiry"
+                  : "Optional slug, password, and expiry"}
                 <ChevronDown
                   className={`h-4 w-4 transition-transform duration-150 ${
                     showAdvanced ? "rotate-180" : ""
@@ -252,8 +281,8 @@ export default function CreateUrlForm({ onSuccess }) {
                       Custom alias
                     </span>
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-[var(--ink-muted)]">
-                        /
+                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-[var(--ink-muted)]">
+                        snapurl/
                       </span>
                       <input
                         type="text"
@@ -262,7 +291,7 @@ export default function CreateUrlForm({ onSuccess }) {
                           updateOption("customAlias", event.target.value)
                         }
                         placeholder="spring-sale"
-                        className="field pl-7 font-mono text-[13px]"
+                        className="field pl-[66px] font-mono text-[13px]"
                       />
                     </div>
                   </label>
@@ -297,6 +326,7 @@ export default function CreateUrlForm({ onSuccess }) {
                     <input
                       type="number"
                       min="1"
+                      max="3650"
                       value={options.expiresIn}
                       onChange={(event) =>
                         updateOption("expiresIn", event.target.value)
@@ -305,6 +335,28 @@ export default function CreateUrlForm({ onSuccess }) {
                       className="field tabular-nums"
                     />
                   </label>
+
+                  {user && (
+                    <label className="block sm:col-span-3">
+                      <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                        <Tag
+                          className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                          strokeWidth={1.5}
+                        />
+                        Link label (optional)
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={options.title}
+                        onChange={(event) =>
+                          updateOption("title", event.target.value)
+                        }
+                        placeholder="Q4 launch deck"
+                        className="field"
+                      />
+                    </label>
+                  )}
                 </div>
               )}
             </div>

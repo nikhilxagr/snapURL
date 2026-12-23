@@ -1,33 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link as RouterLink } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus } from "lucide-react";
+import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import { extractSlug, formatBrandedSlug } from "../utils/urlHelper";
 
 export default function Dashboard() {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { user } = useAuth();
 
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const fetchStats = async () => {
-    setLoading(true);
-    setError("");
-    try {
+  const {
+    data: stats,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["dashboard", user?.id || "anon"],
+    queryFn: async () => {
       const response = await api.get("/analytics/dashboard");
-      setStats(response.data.data);
-    } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Failed to load dashboard metrics.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+      return response.data.data;
+    },
+    enabled: Boolean(user),
+  });
 
   const statCards = useMemo(() => {
     const totalUrls = stats?.totalUrls || 0;
@@ -68,7 +62,7 @@ export default function Dashboard() {
     return Math.max(...trafficSeries.map((item) => item.clicks), 1);
   }, [trafficSeries]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="grid min-h-[50vh] place-items-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
@@ -77,13 +71,18 @@ export default function Dashboard() {
   }
 
   if (error) {
+    const errMsg =
+      error?.response?.data?.message ||
+      error?.message ||
+      "Failed to load dashboard metrics.";
+
     return (
       <div className="surface-card p-6 sm:p-8">
         <h1 className="text-[28px] font-medium text-[var(--ink-primary)]">
           Dashboard
         </h1>
-        <p className="mt-2 text-[14px] text-[var(--negative)]">{error}</p>
-        <button onClick={fetchStats} className="btn-primary btn-sm mt-5">
+        <p className="mt-2 text-[14px] text-[var(--negative)]">{errMsg}</p>
+        <button onClick={() => refetch()} className="btn-primary btn-sm mt-5">
           Retry
         </button>
       </div>
@@ -226,7 +225,7 @@ export default function Dashboard() {
                         {url.title || url.originalUrl}
                       </p>
                       <p className="mt-0.5 truncate font-mono text-[12px] text-[var(--accent)]">
-                        /{url.customAlias || url.shortId}
+                        {formatBrandedSlug(extractSlug(url))}
                       </p>
                     </div>
                     <span className="shrink-0 font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
@@ -261,11 +260,11 @@ export default function Dashboard() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
-                    {url.originalUrl}
+                    {url.title || url.originalUrl}
                   </p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[12px] text-[var(--ink-muted)]">
                     <span className="font-mono text-[var(--accent)]">
-                      /{url.customAlias || url.shortId}
+                      {formatBrandedSlug(extractSlug(url))}
                     </span>
                     <span className="tabular-nums">
                       {new Date(url.createdAt).toLocaleDateString()}

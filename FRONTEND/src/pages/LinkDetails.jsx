@@ -1,40 +1,97 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Copy, Download, ExternalLink } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import {
+  extractSlug,
+  formatBrandedSlug,
+  resolveWorkingShortUrl,
+} from "../utils/urlHelper";
+
+function BreakdownList({ title, data }) {
+  const entries = Object.entries(data || {}).sort((a, b) => b[1] - a[1]);
+
+  return (
+    <div className="surface-card p-5">
+      <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">
+        {title}
+      </h2>
+      {entries.length === 0 ? (
+        <p className="mt-3 text-[13px] text-[var(--ink-muted)]">
+          No clicks recorded yet
+        </p>
+      ) : (
+        <dl className="mt-3 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+          {entries.slice(0, 6).map(([label, count]) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-4 py-2 text-[13px]"
+            >
+              <dt className="truncate text-[var(--ink-secondary)]">{label}</dt>
+              <dd className="font-mono text-[var(--ink-primary)] tabular-nums">
+                {count}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
 
 export default function LinkDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [link, setLink] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const fetchLinkDetails = useCallback(async () => {
-    try {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["link-details", id],
+    queryFn: async () => {
       const [linkRes, statsRes] = await Promise.all([
         api.get(`/short_url/${id}`),
         api.get(`/short_url/${id}/stats`),
       ]);
-      setLink(linkRes.data.data);
-      setStats(statsRes.data.data);
-    } catch {
-      toast.error("Failed to fetch link details");
-      navigate("/my-links");
-    } finally {
-      setLoading(false);
-    }
-  }, [id, navigate]);
+      return {
+        link: linkRes.data.data,
+        stats: statsRes.data.data,
+      };
+    },
+  });
 
-  useEffect(() => {
-    fetchLinkDetails();
-  }, [fetchLinkDetails]);
+  if (isLoading) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
+      </div>
+    );
+  }
 
-  const shortUrl = link
-    ? `${import.meta.env.VITE_APP_URL || "http://localhost:3000"}/${link.customAlias || link.shortId}`
-    : "";
+  if (error || !data?.link) {
+    return (
+      <div className="surface-card p-6 sm:p-8">
+        <h1 className="text-[24px] font-medium text-[var(--ink-primary)]">
+          Link not found
+        </h1>
+        <p className="mt-2 text-[14px] text-[var(--ink-secondary)]">
+          Unable to load this link or it was deleted.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate("/my-links")}
+          className="btn-primary btn-sm mt-5"
+        >
+          Back to My links
+        </button>
+      </div>
+    );
+  }
+
+  const { link, stats } = data;
+  const slug = extractSlug(link);
+  const brandedSlug = formatBrandedSlug(slug);
+  const shortUrl = resolveWorkingShortUrl(slug);
 
   const handleCopy = async () => {
     try {
@@ -52,18 +109,10 @@ export default function LinkDetails() {
 
     const anchor = document.createElement("a");
     anchor.href = link.qrCode;
-    anchor.download = `qr-${link.shortId || "link"}.png`;
+    anchor.download = `qr-${slug || "link"}.png`;
     anchor.click();
     toast.success("QR code downloaded");
   };
-
-  if (loading) {
-    return (
-      <div className="grid min-h-[50vh] place-items-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -79,10 +128,10 @@ export default function LinkDetails() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[32px]">
-              Link details
+              {link.title || "Link details"}
             </h1>
             <p className="mt-1 font-mono text-[13px] text-[var(--accent)]">
-              /{link.customAlias || link.shortId}
+              {brandedSlug}
             </p>
           </div>
 
@@ -103,12 +152,15 @@ export default function LinkDetails() {
           <div className="space-y-4 p-6">
             <div>
               <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-muted)]">
-                Short URL
+                Short link
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <code className="flex h-10 flex-1 items-center truncate rounded-lg border border-[var(--hairline-strong)] bg-[var(--bg-raised)] px-3 font-mono text-[13px] text-[var(--accent)]">
-                  {shortUrl}
-                </code>
+                <div className="flex h-10 flex-1 items-center justify-between gap-2 overflow-hidden rounded-lg border border-[var(--hairline-strong)] bg-[var(--bg-raised)] px-3 font-mono text-[13px] text-[var(--accent)]">
+                  <span className="truncate font-medium">{brandedSlug}</span>
+                  <span className="hidden truncate text-[11px] text-[var(--ink-muted)] sm:inline">
+                    {shortUrl}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleCopy}
@@ -194,7 +246,7 @@ export default function LinkDetails() {
               </p>
               <img
                 src={link.qrCode}
-                alt={`QR code for ${shortUrl}`}
+                alt={`QR code for ${brandedSlug}`}
                 className="mx-auto mt-3 h-40 w-40 rounded-lg border border-[var(--hairline)] bg-white p-2"
               />
             </div>
@@ -209,6 +261,12 @@ export default function LinkDetails() {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <BreakdownList title="Devices" data={stats?.deviceStats} />
+        <BreakdownList title="Browsers" data={stats?.browserStats} />
+        <BreakdownList title="Referrers" data={stats?.refererStats} />
       </div>
     </div>
   );

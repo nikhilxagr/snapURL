@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Check, Copy, Download, ExternalLink, QrCode } from "lucide-react";
 import toast from "react-hot-toast";
+import {
+  extractSlug,
+  formatBrandedSlug,
+  resolveWorkingShortUrl,
+} from "../utils/urlHelper";
 
 export default function UrlResult({ data }) {
   const [copied, setCopied] = useState(false);
@@ -8,23 +13,25 @@ export default function UrlResult({ data }) {
 
   if (!data) return null;
 
-  const shortUrl = data.shortUrl || "";
+  const slug = extractSlug(data);
+  const brandedSlug = formatBrandedSlug(slug);
+  const workingShortUrl = resolveWorkingShortUrl(slug, data.shortUrl);
   const originalUrl = data.originalUrl || "";
 
   const handleCopy = async () => {
     try {
       if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shortUrl);
+        await navigator.clipboard.writeText(workingShortUrl);
       } else {
         const input = document.createElement("textarea");
-        input.value = shortUrl;
+        input.value = workingShortUrl;
         document.body.appendChild(input);
         input.select();
         document.execCommand("copy");
         document.body.removeChild(input);
       }
       setCopied(true);
-      toast.success("Copied to clipboard");
+      toast.success("Short link copied");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Failed to copy URL");
@@ -36,7 +43,7 @@ export default function UrlResult({ data }) {
 
     const link = document.createElement("a");
     link.href = data.qrCode;
-    link.download = `qr-${data.shortId || "link"}.png`;
+    link.download = `qr-${slug || "link"}.png`;
     link.click();
     toast.success("QR code downloaded");
   };
@@ -53,24 +60,39 @@ export default function UrlResult({ data }) {
             Link ready
           </h3>
         </div>
-        <span className="font-mono text-[12px] text-[var(--accent)]">
-          /{data.customAlias || data.shortId}
+        <span className="font-mono text-[12px] font-medium text-[var(--accent)]">
+          {brandedSlug}
         </span>
       </div>
 
       <div className="space-y-4 p-6">
         <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
-            Short URL
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label className="text-[12px] font-medium text-[var(--ink-secondary)]">
+              Short link
+            </label>
+            <a
+              href={workingShortUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-muted)] hover:text-[var(--accent)]"
+            >
+              Test redirect
+              <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
+            </a>
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={shortUrl}
-              readOnly
+            <button
+              type="button"
               onClick={handleCopy}
-              className="field flex-1 cursor-pointer font-mono text-[13px] text-[var(--accent)]"
-            />
+              className="field flex flex-1 cursor-pointer items-center justify-between gap-2 text-left font-mono text-[13px] text-[var(--accent)]"
+              title={`Copy ${workingShortUrl}`}
+            >
+              <span className="truncate font-medium">{brandedSlug}</span>
+              <span className="hidden truncate text-[11px] text-[var(--ink-muted)] sm:inline">
+                {workingShortUrl}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleCopy}
@@ -81,7 +103,7 @@ export default function UrlResult({ data }) {
               ) : (
                 <Copy className="h-4 w-4" strokeWidth={1.5} />
               )}
-              {copied ? "Copied" : "Copy"}
+              {copied ? "Copied" : "Copy URL"}
             </button>
           </div>
         </div>
@@ -131,11 +153,11 @@ export default function UrlResult({ data }) {
           <div className="rounded-xl border border-[var(--hairline)] bg-white p-4 text-center">
             <img
               src={data.qrCode}
-              alt={`QR code for ${shortUrl}`}
+              alt={`QR code for ${brandedSlug}`}
               className="mx-auto h-44 w-44 rounded-lg border border-[var(--hairline)] bg-white p-2"
             />
             <p className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
-              Scan to open short link
+              Scan to open {brandedSlug}
             </p>
           </div>
         )}

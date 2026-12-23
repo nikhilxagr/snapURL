@@ -1,35 +1,64 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart2, Copy, Plus, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAuth } from "../context/useAuth";
 import api from "../services/api";
+import {
+  extractSlug,
+  formatBrandedSlug,
+  resolveWorkingShortUrl,
+} from "../utils/urlHelper";
 
 export default function MyLinks() {
-  const [links, setLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-
-  const fetchLinks = useCallback(async () => {
-    try {
-      const response = await api.get("/short_url/my-urls", {
-        params: { page: 1, limit: 50, search },
-      });
-      setLinks(response.data.data.urls);
-    } catch {
-      toast.error("Failed to fetch links");
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   useEffect(() => {
-    fetchLinks();
-  }, [fetchLinks]);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  const handleCopy = async (url) => {
+  const {
+    data: links = [],
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["my-urls", user?.id || "anon", debouncedSearch],
+    queryFn: async () => {
+      const response = await api.get("/short_url/my-urls", {
+        params: { page: 1, limit: 50, search: debouncedSearch },
+      });
+      return response.data.data.urls || [];
+    },
+    enabled: Boolean(user),
+    placeholderData: (previousData) => previousData,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id) => {
+      await api.delete(`/short_url/${id}`);
+    },
+    onSuccess: () => {
+      toast.success("Link deleted");
+      queryClient.invalidateQueries({ queryKey: ["my-urls"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: () => {
+      toast.error("Failed to delete");
+    },
+  });
+
+  const handleCopy = async (urlItem) => {
     try {
-      const baseUrl = import.meta.env.VITE_APP_URL || "http://localhost:3000";
-      const shortUrl = `${baseUrl}/${url.customAlias || url.shortId}`;
+      const slug = extractSlug(urlItem);
+      const shortUrl = resolveWorkingShortUrl(slug);
       await navigator.clipboard.writeText(shortUrl);
       toast.success("Copied to clipboard");
     } catch {
@@ -37,22 +66,31 @@ export default function MyLinks() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
     if (!confirm("Delete this link?")) return;
-
-    try {
-      await api.delete(`/short_url/${id}`);
-      toast.success("Link deleted");
-      fetchLinks();
-    } catch {
-      toast.error("Failed to delete");
-    }
+    deleteMutation.mutate(id);
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="grid min-h-[50vh] place-items-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="surface-card p-6 sm:p-8">
+        <h1 className="text-[28px] font-medium text-[var(--ink-primary)]">
+          My links
+        </h1>
+        <p className="mt-2 text-[14px] text-[var(--negative)]">
+          Failed to fetch links
+        </p>
+        <button onClick={() => refetch()} className="btn-primary btn-sm mt-5">
+          Retry
+        </button>
       </div>
     );
   }
@@ -89,7 +127,7 @@ export default function MyLinks() {
           type="text"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by URL or slug"
+          placeholder="Search by URL, title, or slug"
           className="field pl-9"
           aria-label="Search links"
         />
@@ -99,82 +137,98 @@ export default function MyLinks() {
         {links.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <p className="text-[14px] text-[var(--ink-secondary)]">
-              No links match your search
+              {debouncedSearch
+                ? `No links match "${debouncedSearch}"`
+                : "No links created yet"}
             </p>
+            {!debouncedSearch && (
+              <Link to="/" className="btn-primary btn-sm mt-4">
+                Create your first link
+              </Link>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[var(--hairline)]">
-            {links.map((link) => (
-              <div
-                key={link._id}
-                className="flex flex-col gap-3 px-6 py-4 transition-colors duration-150 hover:bg-[var(--bg-page)]/60 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-              >
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={`/link/${link._id}`}
-                    className="block truncate text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent)]"
-                  >
-                    {link.originalUrl}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--ink-muted)]">
-                    <span className="font-mono text-[var(--accent)]">
-                      /{link.customAlias || link.shortId}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          link.isActive
-                            ? "bg-[var(--positive)]"
-                            : "bg-[var(--ink-muted)]"
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {link.isActive ? "Active" : "Inactive"}
-                    </span>
-                    <span className="tabular-nums">
-                      {new Date(link.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-4 sm:justify-end">
-                  <span className="font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
-                    {link.clicks.toLocaleString()} clicks
-                  </span>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(link)}
-                      className="icon-btn"
-                      title="Copy short URL"
-                      aria-label="Copy short URL"
-                    >
-                      <Copy className="h-4 w-4" strokeWidth={1.5} />
-                    </button>
-
+            {links.map((link) => {
+              const slug = extractSlug(link);
+              return (
+                <div
+                  key={link._id}
+                  className="flex flex-col gap-3 px-6 py-4 transition-colors duration-150 hover:bg-[var(--bg-page)]/60 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                >
+                  <div className="min-w-0 flex-1">
                     <Link
                       to={`/link/${link._id}`}
-                      className="icon-btn"
-                      title="View link details"
-                      aria-label="View link details"
+                      className="block truncate text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent)]"
                     >
-                      <BarChart2 className="h-4 w-4" strokeWidth={1.5} />
+                      {link.title || link.originalUrl}
                     </Link>
+                    {link.title && (
+                      <p className="truncate text-[12px] text-[var(--ink-muted)]">
+                        {link.originalUrl}
+                      </p>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--ink-muted)]">
+                      <span className="font-mono text-[var(--accent)]">
+                        {formatBrandedSlug(slug)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            link.isActive
+                              ? "bg-[var(--positive)]"
+                              : "bg-[var(--ink-muted)]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {link.isActive ? "Active" : "Inactive"}
+                      </span>
+                      <span className="tabular-nums">
+                        {new Date(link.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(link._id)}
-                      className="icon-btn hover:text-[var(--negative)]"
-                      title="Delete link"
-                      aria-label="Delete link"
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                    </button>
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <span className="font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
+                      {link.clicks.toLocaleString()} clicks
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(link)}
+                        className="icon-btn"
+                        title="Copy short URL"
+                        aria-label="Copy short URL"
+                      >
+                        <Copy className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+
+                      <Link
+                        to={`/link/${link._id}`}
+                        className="icon-btn"
+                        title="View link details"
+                        aria-label="View link details"
+                      >
+                        <BarChart2 className="h-4 w-4" strokeWidth={1.5} />
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(link._id)}
+                        disabled={deleteMutation.isPending}
+                        className="icon-btn hover:text-[var(--negative)]"
+                        title="Delete link"
+                        aria-label="Delete link"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

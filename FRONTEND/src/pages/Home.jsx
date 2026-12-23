@@ -1,79 +1,100 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { ArrowRight, Check, Lock } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  BarChart2,
+  Check,
+  Copy,
+  ExternalLink,
+  Lock,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import { useAuth } from "../context/useAuth";
+import api from "../services/api";
 import CreateUrlForm from "../components/CreateUrlForm";
 import GitHubIcon from "../components/GitHubIcon";
 import UrlResult from "../components/UrlResult";
+import {
+  extractSlug,
+  formatBrandedSlug,
+  resolveWorkingShortUrl,
+} from "../utils/urlHelper";
 
 const GITHUB_REPO_URL = "https://github.com/nikhilxagr/snapurl-URL-SHORTNER";
 const GITHUB_PROFILE_URL = "https://github.com/nikhilxagr";
 
 const capabilities = [
+  { title: "Guest trial", detail: "5 free links" },
+  { title: "Link format", detail: "snapurl/alias" },
+  { title: "Exports & logs", detail: "QR PNG & clicks" },
+];
+
+const inspectorTabs = [
   {
-    title: "Guest trial",
-    detail: "5 free links",
+    id: "slugs",
+    num: "01",
+    title: "Branded short slugs",
+    summary:
+      "Auto-generate an 8-character slug or pick a readable custom alias like snapurl/spring-sale.",
   },
   {
-    title: "Slug format",
-    detail: "8-char ID or /alias",
+    id: "rules",
+    num: "02",
+    title: "Password & expiry gates",
+    summary:
+      "Lock sensitive links behind a bcrypt-hashed passphrase and auto-expire links after N days.",
   },
   {
-    title: "Exports & logs",
-    detail: "QR PNG & click stats",
+    id: "qr",
+    num: "03",
+    title: "Automatic QR PNG export",
+    summary:
+      "Every shortened URL builds a scannable PNG QR code on creation for print and slides.",
+  },
+  {
+    id: "telemetry",
+    num: "04",
+    title: "Redirect click telemetry",
+    summary:
+      "Inspect total clicks, 14-day traffic trends, devices, browsers, OS, and referrers.",
   },
 ];
 
-const sampleBars = [
-  { day: "01", clicks: 6 },
-  { day: "02", clicks: 9 },
-  { day: "03", clicks: 5 },
-  { day: "04", clicks: 12 },
-  { day: "05", clicks: 15 },
-  { day: "06", clicks: 11 },
-  { day: "07", clicks: 18 },
-  { day: "08", clicks: 14 },
-  { day: "09", clicks: 20 },
-  { day: "10", clicks: 17 },
-  { day: "11", clicks: 24 },
-  { day: "12", clicks: 19 },
-  { day: "13", clicks: 22 },
-  { day: "14", clicks: 28 },
-];
-
-const telemetryFields = [
-  { label: "Device", value: "Desktop / Mobile" },
-  { label: "Browser", value: "Chrome / Safari / Firefox" },
-  { label: "OS", value: "Windows / macOS / Linux" },
-  { label: "Referrer", value: "Source host or Direct" },
-];
-
-const steps = [
+const lifecycleStages = [
   {
     num: "01",
-    title: "Paste a destination URL",
-    description:
-      "Keep the generated 8-character slug or set a custom alias, optional password, and expiry window.",
+    title: "Normalize & validate",
+    detail:
+      "Auto-prepends https://, blocks unsafe schemes, and guards reserved route names.",
   },
   {
     num: "02",
-    title: "Share the short link or QR",
-    description:
-      "Copy the shortened link in one click or download the PNG QR code generated for print and slides.",
+    title: "Encode slug & QR",
+    detail:
+      "Assigns an 8-character ID or custom alias and generates a PNG QR data URL.",
   },
   {
     num: "03",
-    title: "Follow clicks in your dashboard",
-    description:
-      "Sign up after your 5 free guest links to save unlimited URLs and review 14-day click trends.",
+    title: "Cached redirect",
+    detail:
+      "Hot short links resolve from an in-memory TTL cache before checking access gates.",
+  },
+  {
+    num: "04",
+    title: "Log & inspect",
+    detail:
+      "Records device, browser, OS, and referrer context straight into your dashboard.",
   },
 ];
 
 const stackItems = [
-  { name: "React 19 & Vite", role: "Client pages and routing" },
-  { name: "Tailwind CSS v4", role: "Design tokens and responsive grid" },
-  { name: "Express & Node.js", role: "Redirects, rate limits, and REST API" },
-  { name: "MongoDB & Mongoose", role: "Short URLs, rules, and click logs" },
+  { name: "React 19 & Vite", role: "Client pages, React Query cache, and routing" },
+  { name: "Clerk Auth", role: "Edge session checks, OAuth, and JWT verification" },
+  { name: "Express & Node.js", role: "Redirects, in-memory cache, and REST API" },
+  { name: "MongoDB & Mongoose", role: "Links, access rules, and click logs" },
 ];
 
 function QrSpecimen() {
@@ -115,9 +136,283 @@ function QrSpecimen() {
   );
 }
 
-export default function Home() {
-  const { user } = useAuth();
+function SignedInWorkspace({ user }) {
   const [urlResult, setUrlResult] = useState(null);
+  const [activeFeed, setActiveFeed] = useState("recent");
+
+  const { data: stats, isLoading } = useQuery({
+    queryKey: ["dashboard", user?.id || "anon"],
+    queryFn: async () => {
+      const response = await api.get("/analytics/dashboard");
+      return response.data.data;
+    },
+    enabled: Boolean(user),
+  });
+
+  const kpis = useMemo(() => {
+    const totalUrls = stats?.totalUrls || 0;
+    const totalClicks = stats?.totalClicks || 0;
+    const activeUrls = stats?.activeUrls || 0;
+    const avgClicks = totalUrls ? Math.round(totalClicks / totalUrls) : 0;
+
+    return [
+      { label: "Total links", value: totalUrls },
+      { label: "Total clicks", value: totalClicks },
+      { label: "Active links", value: activeUrls },
+      { label: "Avg. clicks / link", value: avgClicks },
+    ];
+  }, [stats]);
+
+  const feedLinks = useMemo(() => {
+    if (!stats) return [];
+    return activeFeed === "top" ? stats.topUrls || [] : stats.recentUrls || [];
+  }, [stats, activeFeed]);
+
+  const miniTraffic = useMemo(() => {
+    return (stats?.clicksOverTime || []).slice(-10);
+  }, [stats]);
+
+  const maxTraffic = useMemo(() => {
+    if (!miniTraffic.length) return 1;
+    return Math.max(...miniTraffic.map((d) => d.clicks), 1);
+  }, [miniTraffic]);
+
+  const handleCopySlug = async (item) => {
+    try {
+      const slug = extractSlug(item);
+      const url = resolveWorkingShortUrl(slug);
+      await navigator.clipboard.writeText(url);
+      toast.success(`Copied ${formatBrandedSlug(slug)}`);
+    } catch {
+      toast.error("Failed to copy URL");
+    }
+  };
+
+  return (
+    <div className="app-page space-y-8 py-8 sm:py-10">
+      {/* Workspace Header */}
+      <div className="rounded-2xl bg-[var(--bg-hero)] p-2 shadow-[var(--shadow-md)]">
+        <div className="flex flex-col justify-between gap-6 rounded-[14px] border border-white/15 px-6 py-6 text-white sm:flex-row sm:items-center sm:px-8">
+          <div>
+            <p className="font-mono text-[12px] text-[#9fbab5]">
+              Signed in as {user.email || user.name}
+            </p>
+            <h1 className="mt-1 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white sm:text-[34px]">
+              Link workspace
+            </h1>
+            <p className="mt-1.5 text-[14px] text-[#cfe0dd]">
+              Create unlimited branded links, copy short slugs, and jump into
+              full analytics.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <RouterLink to="/dashboard" className="btn-marker btn-sm">
+              Analytics dashboard
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+            </RouterLink>
+            <RouterLink
+              to="/my-links"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-white/15"
+            >
+              All links
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+
+      {/* Cached KPI Strip */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {kpis.map((item) => (
+          <div key={item.label} className="soft-card px-5 py-4">
+            <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+              {item.label}
+            </p>
+            <p className="mt-1.5 text-[26px] font-medium leading-none text-[var(--ink-primary)] tabular-nums">
+              {isLoading ? "—" : item.value.toLocaleString()}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {/* Main 2-Column Workspace */}
+      <section className="grid items-start gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+        <div className="space-y-4">
+          <CreateUrlForm onSuccess={setUrlResult} />
+          {urlResult ? <UrlResult data={urlResult} /> : null}
+        </div>
+
+        <div className="space-y-6">
+          <div className="surface-card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-6 py-4">
+              <div className="inline-flex rounded-lg border border-[var(--hairline)] bg-[var(--bg-page)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveFeed("recent")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                    activeFeed === "recent"
+                      ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  Recent links
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveFeed("top")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                    activeFeed === "top"
+                      ? "bg-white text-[var(--ink-primary)] shadow-xs"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  Top performing
+                </button>
+              </div>
+
+              <RouterLink
+                to="/my-links"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent)] hover:text-[var(--accent-hover)]"
+              >
+                Manage all
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </RouterLink>
+            </div>
+
+            {isLoading ? (
+              <div className="grid min-h-[220px] place-items-center">
+                <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
+              </div>
+            ) : feedLinks.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <p className="text-[14px] text-[var(--ink-secondary)]">
+                  No links yet. Shorten your first URL on the left.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--hairline)]">
+                {feedLinks.map((item) => {
+                  const slug = extractSlug(item);
+                  const branded = formatBrandedSlug(slug);
+                  const working = resolveWorkingShortUrl(slug);
+
+                  return (
+                    <div
+                      key={item._id}
+                      className="flex items-center justify-between gap-4 px-6 py-3.5 transition-colors duration-150 hover:bg-[var(--bg-page)]/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <RouterLink
+                          to={`/link/${item._id}`}
+                          className="block truncate text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent)]"
+                        >
+                          {item.title || item.originalUrl}
+                        </RouterLink>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[12px] text-[var(--ink-muted)]">
+                          <span className="font-mono text-[var(--accent)]">
+                            {branded}
+                          </span>
+                          <span className="tabular-nums">
+                            {item.clicks.toLocaleString()} clicks
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCopySlug(item)}
+                          className="icon-btn"
+                          title={`Copy ${working}`}
+                          aria-label={`Copy ${branded}`}
+                        >
+                          <Copy className="h-4 w-4" strokeWidth={1.5} />
+                        </button>
+                        <a
+                          href={working}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="icon-btn"
+                          title="Open short link"
+                          aria-label={`Open ${branded}`}
+                        >
+                          <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
+                        </a>
+                        <RouterLink
+                          to={`/link/${item._id}`}
+                          className="icon-btn"
+                          title="View analytics"
+                          aria-label={`View analytics for ${branded}`}
+                        >
+                          <BarChart2 className="h-4 w-4" strokeWidth={1.5} />
+                        </RouterLink>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="surface-card p-6">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
+                Recent click activity
+              </h2>
+              <RouterLink
+                to="/dashboard"
+                className="text-[13px] font-medium text-[var(--accent)] hover:text-[var(--accent-hover)]"
+              >
+                Full chart
+              </RouterLink>
+            </div>
+
+            {miniTraffic.length > 0 ? (
+              <div className="mt-4 flex h-24 items-end gap-1.5 border-b border-[var(--hairline)] pb-2">
+                {miniTraffic.map((bar) => {
+                  const pct = Math.max(
+                    8,
+                    Math.round((bar.clicks / maxTraffic) * 100),
+                  );
+                  const isPeak = bar.clicks === maxTraffic && bar.clicks > 0;
+                  return (
+                    <div
+                      key={bar._id}
+                      title={`${bar._id}: ${bar.clicks} clicks`}
+                      className="flex h-full flex-1 items-end"
+                    >
+                      <div
+                        className={`w-full rounded-t-[3px] ${
+                          isPeak
+                            ? "bg-[var(--accent)]"
+                            : "bg-[rgba(17,24,39,0.16)]"
+                        }`}
+                        style={{ height: `${pct}%` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-3 text-[13px] text-[var(--ink-muted)]">
+                Share one of your links to see daily redirect bars here.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function Home() {
+  const { user, loading } = useAuth();
+  const [urlResult, setUrlResult] = useState(null);
+  const [selectedTab, setSelectedTab] = useState("slugs");
+
+  if (!loading && user) {
+    return <SignedInWorkspace user={user} />;
+  }
 
   return (
     <div>
@@ -132,63 +427,50 @@ export default function Home() {
             preserveAspectRatio="none"
           >
             <path
-              d="M-40 520 C 220 420, 380 560, 620 440 C 860 320, 1020 390, 1240 260"
-              stroke="rgba(255,255,255,0.06)"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M-40 390 C 180 300, 410 420, 660 280 C 900 150, 1050 220, 1240 120"
-              stroke="rgba(255,255,255,0.05)"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M-40 220 C 200 160, 440 250, 720 130 C 920 45, 1080 90, 1240 20"
+              d="M0 140 H1200 M0 280 H1200 M0 420 H1200 M0 540 H1200"
               stroke="rgba(255,255,255,0.04)"
-              strokeWidth="1.5"
+              strokeWidth="1"
+            />
+            <path
+              d="M220 0 V620 M480 0 V620 M760 0 V620 M1020 0 V620"
+              stroke="rgba(255,255,255,0.04)"
+              strokeWidth="1"
             />
           </svg>
 
           <div className="relative rounded-[14px] border border-white/15 px-5 py-7 sm:rounded-[18px] sm:px-9 sm:py-11">
             <div className="grid items-center gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
               <div>
-                <h1 className="max-w-[15ch] text-[36px] font-medium leading-[1.05] tracking-[-0.025em] text-white sm:text-[52px]">
-                  Short links with clear click tracking
+                <div className="inline-flex max-w-full items-center gap-2 rounded-lg border border-white/15 bg-white/8 px-3 py-1.5 font-mono text-[12px] text-[#d6e7e4]">
+                  <span className="truncate text-[#9fbab5]">
+                    https://example.com/launch
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span className="font-medium text-[var(--marker)]">
+                    snapurl/launch
+                  </span>
+                </div>
+
+                <h1 className="mt-5 max-w-[15ch] text-[36px] font-medium leading-[1.05] tracking-[-0.025em] text-white sm:text-[52px]">
+                  Short links built for clear routing
                 </h1>
 
                 <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-[#cfe0dd]">
-                  Turn long URLs into readable slugs, export QR codes, set
-                  optional passwords or expiration windows, and review click
-                  activity in one ledger.
+                  Publish readable slugs, generate downloadable QR codes, lock
+                  links with passwords or expiry rules, and track every click.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  {user ? (
-                    <>
-                      <RouterLink to="/dashboard" className="btn-marker">
-                        Open dashboard
-                        <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-                      </RouterLink>
-                      <RouterLink
-                        to="/my-links"
-                        className="inline-flex h-11 items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-white/15"
-                      >
-                        View my links
-                      </RouterLink>
-                    </>
-                  ) : (
-                    <>
-                      <RouterLink to="/register" className="btn-marker">
-                        Create account
-                        <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-                      </RouterLink>
-                      <a
-                        href="#how"
-                        className="inline-flex h-11 items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-white/15"
-                      >
-                        How it works
-                      </a>
-                    </>
-                  )}
+                  <RouterLink to="/register" className="btn-marker">
+                    Create free account
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                  </RouterLink>
+                  <a
+                    href="#features"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-white/15"
+                  >
+                    Inspect capabilities
+                  </a>
                 </div>
 
                 <dl className="mt-10 grid grid-cols-1 divide-y divide-white/15 border-y border-white/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -223,279 +505,300 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Bento Feature Grid */}
-      <section id="features" className="app-page scroll-mt-24 pb-20 sm:pb-24">
+      {/* Interactive Route Anatomy Inspector */}
+      <section id="features" className="app-page scroll-mt-24 pb-20">
         <div className="mb-8 max-w-2xl">
           <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[34px]">
-            Everything a short link carries
+            Inspect how every link works
           </h2>
           <p className="mt-2 text-[15px] text-[var(--ink-secondary)]">
-            Every shortened URL includes routing controls, an exportable QR
-            code, and redirect telemetry.
+            Select any capability below to preview the exact routing rule,
+            export format, or telemetry payload produced by snapURL.
           </p>
         </div>
 
-        <div className="space-y-4">
-          {/* Row 1: 2:1 split */}
-          <div className="grid gap-4 lg:grid-cols-[1.45fr_0.85fr]">
-            <article className="surface-card flex flex-col justify-between p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h3 className="text-[18px] font-medium text-[var(--ink-primary)]">
-                    See the clicks behind a link
-                  </h3>
-                  <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                    Daily redirect counts across the last 14 days with peak-day
-                    highlighting.
-                  </p>
-                </div>
-                <span className="font-mono text-[12px] text-[var(--ink-muted)]">
-                  Sample data
-                </span>
-              </div>
-
-              <div className="mt-6 flex h-36 items-end gap-1.5 border-b border-[var(--hairline)] pb-2">
-                {sampleBars.map((bar) => {
-                  const pct = Math.round((bar.clicks / 28) * 100);
-                  const isPeak = bar.clicks === 28;
-                  return (
-                    <div
-                      key={bar.day}
-                      className="flex h-full flex-1 flex-col items-center justify-end"
-                    >
-                      <div
-                        className={`w-full rounded-t-[3px] ${
-                          isPeak
-                            ? "bg-[var(--accent)]"
-                            : "bg-[rgba(17,24,39,0.14)]"
-                        }`}
-                        style={{ height: `${pct}%` }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--ink-muted)]">
-                <span className="font-mono">Day 01 — Day 14</span>
-                <span className="font-mono text-[var(--ink-primary)] tabular-nums">
-                  Peak: 28 clicks
-                </span>
-              </div>
-            </article>
-
-            <article className="surface-card flex flex-col justify-between p-6">
-              <div>
-                <h3 className="text-[18px] font-medium text-[var(--ink-primary)]">
-                  A QR code for every link
-                </h3>
-                <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                  Generated automatically as a downloadable PNG alongside the
-                  short URL.
-                </p>
-              </div>
-
-              <div className="raised-panel mt-5 flex items-center justify-between gap-4 p-4">
-                <div className="rounded-lg border border-[var(--hairline)] bg-white p-2.5">
-                  <QrSpecimen />
-                </div>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="font-mono text-[12px] text-[var(--accent)]">
-                    qr-link.png
-                  </p>
-                  <p className="text-[13px] text-[var(--ink-secondary)]">
-                    Ready for menus, slides, and print handouts.
-                  </p>
-                </div>
-              </div>
-            </article>
-          </div>
-
-          {/* Row 2: 3 equal columns */}
-          <div className="grid gap-4 md:grid-cols-3">
-            <article className="surface-card p-6">
-              <h3 className="text-[17px] font-medium text-[var(--ink-primary)]">
-                Shorten in one step
-              </h3>
-              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                Leave the alias blank to generate an 8-character ID instantly.
-              </p>
-
-              <div className="raised-panel mt-5 space-y-2 p-3.5">
-                <p className="truncate font-mono text-[12px] text-[var(--ink-muted)]">
-                  https://example.com/docs/v2/guide
-                </p>
-                <div className="flex items-center gap-2 font-mono text-[13px] text-[var(--ink-primary)]">
-                  <span className="h-3.5 w-0.5 rounded-full bg-[var(--accent)]" />
-                  /k7Rm2Xq
-                </div>
-              </div>
-            </article>
-
-            <article className="surface-card p-6">
-              <h3 className="text-[17px] font-medium text-[var(--ink-primary)]">
-                Or pick a readable slug
-              </h3>
-              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                Use letters, numbers, hyphens, or underscores for clean URLs.
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {["/spring-sale", "/launch-2026", "/portfolio"].map((slug) => (
-                  <span
-                    key={slug}
-                    className="rounded-md border border-[var(--hairline-strong)] bg-[var(--bg-card-tint)] px-2.5 py-1.5 font-mono text-[12px] text-[var(--accent)]"
-                  >
-                    {slug}
+        <div className="surface-card grid overflow-hidden lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="divide-y divide-[var(--hairline)] border-b border-[var(--hairline)] lg:border-b-0 lg:border-r">
+            {inspectorTabs.map((tab) => {
+              const active = selectedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedTab(tab.id)}
+                  className={`flex w-full items-start gap-4 px-6 py-5 text-left transition-colors duration-150 ${
+                    active
+                      ? "border-l-[3px] border-l-[var(--accent)] bg-[var(--bg-card-tint)]"
+                      : "border-l-[3px] border-l-transparent hover:bg-[var(--bg-page)]/60"
+                  }`}
+                >
+                  <span className="mt-0.5 font-mono text-[12px] text-[var(--accent)] tabular-nums">
+                    {tab.num}
                   </span>
-                ))}
-              </div>
-            </article>
-
-            <article className="surface-card p-6">
-              <h3 className="text-[17px] font-medium text-[var(--ink-primary)]">
-                Protect or expire links
-              </h3>
-              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                Add an optional password and automatic day-based expiration.
-              </p>
-
-              <div className="raised-panel mt-5 space-y-2.5 p-3.5 text-[12px]">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)]">
-                    <Lock className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
-                    Password
-                  </span>
-                  <span className="font-mono text-[var(--ink-primary)]">
-                    bcrypt hashed
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-t border-[var(--hairline)] pt-2">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--positive)]" />
-                    Expiry window
-                  </span>
-                  <span className="font-mono text-[var(--ink-primary)] tabular-nums">
-                    7 days
-                  </span>
-                </div>
-              </div>
-            </article>
-          </div>
-
-          {/* Row 3: 2 equal columns */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <article className="surface-card p-6">
-              <h3 className="text-[18px] font-medium text-[var(--ink-primary)]">
-                Captured on every redirect
-              </h3>
-              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                Each redirect records request context so link details show how
-                visitors arrive.
-              </p>
-
-              <dl className="mt-5 divide-y divide-[var(--hairline)] rounded-xl border border-[var(--hairline)] bg-[var(--bg-card-tint)]">
-                {telemetryFields.map((field) => (
-                  <div
-                    key={field.label}
-                    className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]"
-                  >
-                    <dt className="font-medium text-[var(--ink-secondary)]">
-                      {field.label}
-                    </dt>
-                    <dd className="font-mono text-[12px] text-[var(--ink-primary)]">
-                      {field.value}
-                    </dd>
+                  <div>
+                    <h3 className="text-[16px] font-medium text-[var(--ink-primary)]">
+                      {tab.title}
+                    </h3>
+                    <p className="mt-1 text-[13px] leading-[1.55] text-[var(--ink-secondary)]">
+                      {tab.summary}
+                    </p>
                   </div>
-                ))}
-              </dl>
-            </article>
+                </button>
+              );
+            })}
+          </div>
 
-            <article className="surface-card p-6">
-              <h3 className="text-[18px] font-medium text-[var(--ink-primary)]">
-                Start as a guest, save in an account
-              </h3>
-              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
-                Shorten up to 5 links right away, then sign up to manage
-                everything in one dashboard.
-              </p>
-
-              <div className="mt-5 grid gap-4 rounded-xl border border-[var(--hairline)] bg-[var(--bg-card-tint)] p-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                    Guest (up to 5 links)
-                  </p>
-                  <ul className="mt-2.5 space-y-2 text-[13px] text-[var(--ink-secondary)]">
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.75} />
-                      5 free short links
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.75} />
-                      Custom alias & QR PNG
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.75} />
-                      Password & expiry rules
-                    </li>
-                  </ul>
+          <div className="flex flex-col justify-between bg-[var(--bg-card-tint)] p-6 sm:p-8">
+            {selectedTab === "slugs" && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-[var(--ink-secondary)]">
+                    Route mapping preview
+                  </span>
+                  <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                    2-40 chars [a-z0-9-_]
+                  </span>
                 </div>
 
-                <div className="border-t border-[var(--hairline)] pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-                  <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                    Signed-in account
-                  </p>
-                  <ul className="mt-2.5 space-y-2 text-[13px] text-[var(--ink-primary)]">
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--positive)]" strokeWidth={1.75} />
-                      Unlimited short links
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--positive)]" strokeWidth={1.75} />
-                      14-day click dashboard
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[var(--positive)]" strokeWidth={1.75} />
-                      Search, inspect & delete
-                    </li>
-                  </ul>
+                <div className="space-y-3 rounded-xl border border-[var(--hairline)] bg-white p-5">
+                  <div>
+                    <p className="text-[12px] text-[var(--ink-muted)]">
+                      Destination URL
+                    </p>
+                    <p className="mt-1 truncate font-mono text-[13px] text-[var(--ink-primary)]">
+                      https://docs.example.com/releases/2026/winter-changelog
+                    </p>
+                  </div>
+                  <div className="border-t border-[var(--hairline)] pt-3">
+                    <p className="text-[12px] text-[var(--ink-muted)]">
+                      Short links
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {[
+                        "snapurl/winter-26",
+                        "snapurl/k7Rm2Xq",
+                        "snapurl/docs-v2",
+                      ].map((slug) => (
+                        <span
+                          key={slug}
+                          className="rounded-md border border-[var(--hairline-strong)] bg-[var(--bg-card-tint)] px-3 py-1.5 font-mono text-[12px] text-[var(--accent)]"
+                        >
+                          {slug}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </article>
+            )}
+
+            {selectedTab === "rules" && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-[var(--ink-secondary)]">
+                    Access gate enforcement
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[var(--positive)]">
+                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Protected
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[var(--hairline)] rounded-xl border border-[var(--hairline)] bg-white">
+                  <div className="flex items-center justify-between px-5 py-4 text-[13px]">
+                    <span className="inline-flex items-center gap-2 text-[var(--ink-secondary)]">
+                      <Lock className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                      Passphrase storage
+                    </span>
+                    <span className="font-mono text-[var(--ink-primary)]">
+                      bcrypt (10 rounds)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-4 text-[13px]">
+                    <span className="text-[var(--ink-secondary)]">
+                      Expiration window
+                    </span>
+                    <span className="font-mono text-[var(--ink-primary)] tabular-nums">
+                      1 to 3,650 days
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-4 text-[13px]">
+                    <span className="text-[var(--ink-secondary)]">
+                      Browser prompt
+                    </span>
+                    <span className="font-mono text-[var(--accent)]">
+                      Inline HTML unlock page
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {selectedTab === "qr" && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-[var(--ink-secondary)]">
+                    Generated asset
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[var(--ink-muted)]">
+                    <QrCode className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    PNG export
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center gap-5 rounded-xl border border-[var(--hairline)] bg-white p-6 sm:flex-row">
+                  <div className="rounded-lg border border-[var(--hairline)] bg-white p-2.5">
+                    <QrSpecimen />
+                  </div>
+                  <div className="space-y-2 text-center sm:text-left">
+                    <p className="font-mono text-[13px] font-medium text-[var(--accent)]">
+                      qr-spring-sale.png
+                    </p>
+                    <p className="text-[13px] leading-[1.55] text-[var(--ink-secondary)]">
+                      Automatically encoded alongside every created link so you
+                      can download and print it without external QR tools.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {selectedTab === "telemetry" && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-[var(--ink-secondary)]">
+                    Captured per redirect
+                  </span>
+                  <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                    UAParser + headers
+                  </span>
+                </div>
+
+                <dl className="divide-y divide-[var(--hairline)] rounded-xl border border-[var(--hairline)] bg-white">
+                  {[
+                    { k: "Device", v: "Desktop / Mobile / Tablet" },
+                    { k: "Browser", v: "Chrome / Safari / Firefox" },
+                    { k: "OS", v: "Windows / macOS / Android / iOS" },
+                    { k: "Referrer", v: "Origin host or Direct" },
+                  ].map((row) => (
+                    <div
+                      key={row.k}
+                      className="flex items-center justify-between gap-4 px-5 py-3 text-[13px]"
+                    >
+                      <dt className="font-medium text-[var(--ink-secondary)]">
+                        {row.k}
+                      </dt>
+                      <dd className="font-mono text-[12px] text-[var(--ink-primary)]">
+                        {row.v}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            <p className="mt-6 border-t border-[var(--hairline)] pt-4 font-mono text-[12px] text-[var(--ink-muted)]">
+              All routes above run directly on Express + MongoDB without third-party trackers.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* How it works */}
+      {/* Guest Trial vs Signed-in Workspace */}
+      <section className="app-page pb-20">
+        <div className="grid gap-6 md:grid-cols-2">
+          <article className="surface-card p-6 sm:p-7">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[20px] font-medium text-[var(--ink-primary)]">
+                Guest trial
+              </h2>
+              <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                No sign-up needed
+              </span>
+            </div>
+            <p className="mt-2 text-[14px] text-[var(--ink-secondary)]">
+              Test snapURL immediately with up to 5 free short links before
+              creating an account.
+            </p>
+
+            <ul className="mt-5 space-y-2.5 border-t border-[var(--hairline)] pt-5 text-[14px] text-[var(--ink-secondary)]">
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
+                Shorten up to 5 URLs free
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
+                Custom aliases, passwords, and day expiry
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
+                Downloadable PNG QR code for each link
+              </li>
+            </ul>
+          </article>
+
+          <article className="surface-card border-[var(--accent)]/30 p-6 sm:p-7">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[20px] font-medium text-[var(--ink-primary)]">
+                Signed-in workspace
+              </h2>
+              <span className="font-mono text-[12px] text-[var(--accent)]">
+                Free account
+              </span>
+            </div>
+            <p className="mt-2 text-[14px] text-[var(--ink-secondary)]">
+              Unlock a dedicated workspace on your home screen plus cached
+              analytics across every link.
+            </p>
+
+            <ul className="mt-5 space-y-2.5 border-t border-[var(--hairline)] pt-5 text-[14px] text-[var(--ink-primary)]">
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--positive)]" strokeWidth={1.75} />
+                Unlimited short links with custom titles
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--positive)]" strokeWidth={1.75} />
+                Instant cached switching between Home, Dashboard, and My links
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[var(--positive)]" strokeWidth={1.75} />
+                14-day click chart, device/browser breakdown, and link deletion
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      {/* Request Lifecycle */}
       <section
         id="how"
         className="scroll-mt-16 border-y border-[var(--hairline)] bg-[var(--bg-surface)] py-16 sm:py-20"
       >
         <div className="app-page">
-          <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[34px]">
-            How it works
-          </h2>
+          <div className="max-w-2xl">
+            <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[34px]">
+              From long URL to cached redirect
+            </h2>
+            <p className="mt-2 text-[15px] text-[var(--ink-secondary)]">
+              Every link follows a predictable four-stage pipeline from validation
+              to click logging.
+            </p>
+          </div>
 
-          <div className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
-            {steps.map((step, index) => (
-              <div key={step.num} className="relative">
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--hairline-strong)] bg-[var(--bg-card-tint)] font-mono text-[12px] font-medium text-[var(--accent)] tabular-nums">
-                    {step.num}
-                  </span>
-                  {index < steps.length - 1 && (
-                    <div
-                      className="hidden h-px flex-1 border-t border-dashed border-[var(--hairline-strong)] md:block"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-
-                <h3 className="mt-4 text-[17px] font-medium text-[var(--ink-primary)]">
-                  {step.title}
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {lifecycleStages.map((stage) => (
+              <div
+                key={stage.num}
+                className="rounded-xl border border-[var(--hairline)] bg-[var(--bg-card-tint)] p-5"
+              >
+                <span className="font-mono text-[12px] font-medium text-[var(--accent)] tabular-nums">
+                  {stage.num}
+                </span>
+                <h3 className="mt-3 text-[16px] font-medium text-[var(--ink-primary)]">
+                  {stage.title}
                 </h3>
-                <p className="mt-2 text-[14px] leading-[1.6] text-[var(--ink-secondary)]">
-                  {step.description}
+                <p className="mt-2 text-[13px] leading-[1.6] text-[var(--ink-secondary)]">
+                  {stage.detail}
                 </p>
               </div>
             ))}
@@ -504,15 +807,15 @@ export default function Home() {
       </section>
 
       {/* Open Source & Stack */}
-      <section className="app-page py-20 sm:py-24">
+      <section className="app-page py-20">
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-12">
           <div>
             <h2 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[34px]">
               Built in the open
             </h2>
             <p className="mt-3 max-w-md text-[15px] leading-[1.6] text-[var(--ink-secondary)]">
-              Inspect the URL routing, QR generation, and analytics queries
-              directly on GitHub, or self-host your own instance.
+              Explore the source code, redirect cache, and Clerk setup on
+              GitHub, or deploy your own instance.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -560,25 +863,18 @@ export default function Home() {
           <div className="flex flex-col items-start justify-between gap-6 rounded-[14px] border border-white/15 px-6 py-8 text-white sm:flex-row sm:items-center sm:rounded-[16px] sm:px-9 sm:py-10">
             <div>
               <h2 className="text-[26px] font-medium leading-[1.15] tracking-[-0.02em] text-white sm:text-[32px]">
-                Save and track every short link
+                Open your link workspace
               </h2>
               <p className="mt-2 max-w-xl text-[15px] text-[#cfe0dd]">
-                Create a free account after your 5 guest links to access the
-                dashboard and full link history.
+                Sign up in seconds to move beyond the 5-link trial and track
+                every click from one dashboard.
               </p>
             </div>
 
-            {user ? (
-              <RouterLink to="/dashboard" className="btn-marker shrink-0">
-                Open dashboard
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-              </RouterLink>
-            ) : (
-              <RouterLink to="/register" className="btn-marker shrink-0">
-                Create free account
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-              </RouterLink>
-            )}
+            <RouterLink to="/register" className="btn-marker shrink-0">
+              Create free account
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+            </RouterLink>
           </div>
         </div>
       </section>
