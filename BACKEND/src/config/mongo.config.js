@@ -1,7 +1,9 @@
 import dns from "dns";
 import mongoose from "mongoose";
 
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
+if (process.env.NODE_ENV !== "production") {
+  dns.setServers(["8.8.8.8", "8.8.4.4"]);
+}
 
 let memoryServerInstance = null;
 
@@ -14,6 +16,7 @@ const connectToUri = async (uri, label) => {
   const connection = await mongoose.connect(uri, {
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
+    maxPoolSize: 20,
     family: 4,
   });
 

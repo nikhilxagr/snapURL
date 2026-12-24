@@ -211,10 +211,21 @@ mongoose.connection.on("disconnected", () => {
 export const startServer = () => {
   const PORT = process.env.PORT || 3000;
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`${signal} received, closing server...`);
+    server.close(async () => {
+      await mongoose.connection.close();
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 
   connectDatabaseWithRetry();
 };

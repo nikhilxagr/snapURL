@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import ShortUrl from "../models/short_url.model.js";
+import ClickEvent from "../models/click_event.model.js";
 import QRCode from "qrcode";
 import validator from "validator";
 import UAParser from "ua-parser-js";
@@ -52,6 +53,7 @@ function setCachedLink(slug, doc) {
   redirectCache.set(slug, {
     data: {
       _id: doc._id,
+      userId: doc.userId || null,
       originalUrl: doc.originalUrl,
       shortId: doc.shortId,
       customAlias: doc.customAlias,
@@ -431,15 +433,34 @@ export const claimGuestUrls = async (req, res, next) => {
     }
 
     const lowerIds = cleanIds.map((id) => id.toLowerCase());
+    const matchQuery = {
+      isDeleted: false,
+      $or: [{ shortId: { $in: cleanIds } }, { customAlias: { $in: lowerIds } }],
+      $and: [{ $or: [{ userId: { $exists: false } }, { userId: null }] }],
+    };
 
+    const unclaimedDocs = await ShortUrl.find(matchQuery).select("_id shortId customAlias").lean();
+    if (unclaimedDocs.length === 0) {
+      return res.status(200).json({
+        status: "success",
+        data: { claimedCount: 0 },
+      });
+    }
+
+    const unclaimedIds = unclaimedDocs.map((doc) => doc._id);
     const result = await ShortUrl.updateMany(
-      {
-        isDeleted: false,
-        $or: [{ shortId: { $in: cleanIds } }, { customAlias: { $in: lowerIds } }],
-        $and: [{ $or: [{ userId: { $exists: false } }, { userId: null }] }],
-      },
+      { _id: { $in: unclaimedIds } },
       { $set: { userId: req.user._id } },
     );
+
+    await ClickEvent.updateMany(
+      { shortUrlId: { $in: unclaimedIds }, userId: null },
+      { $set: { userId: req.user._id } },
+    );
+
+    for (const doc of unclaimedDocs) {
+      invalidateCachedLink(doc);
+    }
 
     res.status(200).json({
       status: "success",
@@ -467,7 +488,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
         $or: [{ shortId: slug }, { customAlias: slug.toLowerCase() }],
         isDeleted: false,
       }).select(
-        "+password originalUrl shortId customAlias isActive isDeleted expiresAt maxClicks clicks",
+        "+password userId originalUrl shortId customAlias isActive isDeleted expiresAt maxClicks clicks",
       );
 
       if (!dbDoc) {
@@ -552,6 +573,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
       setCachedLink(slug, dbDoc);
       shortUrl = {
         _id: dbDoc._id,
+        userId: dbDoc.userId || null,
         originalUrl: dbDoc.originalUrl,
         isActive: dbDoc.isActive,
         isDeleted: dbDoc.isDeleted,
@@ -582,9 +604,11 @@ export const redirectFromShortUrl = async (req, res, next) => {
       const result = parser.getResult();
       const rawIp = req.ip || req.connection?.remoteAddress || "";
 
-      const clickData = {
+      const clickEventDoc = {
+        shortUrlId: shortUrl._id,
+        userId: shortUrl.userId || null,
         timestamp: new Date(),
-        ip: hashVisitorIp(rawIp),
+        ipHash: hashVisitorIp(rawIp),
         userAgent: userAgent.slice(0, 300),
         referer: req.headers.referer || req.headers.referrer || "Direct",
         device: result.device.type || "Desktop",
@@ -601,7 +625,6 @@ export const redirectFromShortUrl = async (req, res, next) => {
 
       const updateResult = await ShortUrl.updateOne(updateFilter, {
         $inc: { clicks: 1 },
-        $push: { clicksData: clickData },
       });
 
       if (shortUrl.maxClicks && updateResult.modifiedCount === 0) {
@@ -614,6 +637,8 @@ export const redirectFromShortUrl = async (req, res, next) => {
         }
         return res.status(410).json({ status: "error", message });
       }
+
+      await ClickEvent.create(clickEventDoc);
     }
 
     res.redirect(shortUrl.originalUrl);
@@ -659,7 +684,7 @@ export const getUserUrls = async (req, res, next) => {
       .sort({ [sortBy]: sortOrder })
       .skip(skip)
       .limit(parseInt(limit, 10))
-      .select("-clicksData -password");
+      .select("-clicksData -password -qrCode");
 
     const total = await ShortUrl.countDocuments(query);
 
@@ -689,7 +714,7 @@ export const getUrlDetails = async (req, res, next) => {
       $or: [{ shortId: id }, { customAlias: id }, { _id: id }],
       userId: req.user._id,
       isDeleted: false,
-    });
+    }).select("-clicksData -password");
 
     if (!shortUrl) {
       return res.status(404).json({
@@ -783,7 +808,7 @@ export const getUrlStats = async (req, res, next) => {
       $or: [{ shortId: id }, { customAlias: id }, { _id: id }],
       userId: req.user._id,
       isDeleted: false,
-    });
+    }).select("-clicksData -password");
 
     if (!shortUrl) {
       return res.status(404).json({
@@ -792,21 +817,71 @@ export const getUrlStats = async (req, res, next) => {
       });
     }
 
-    const deviceStats = {};
-    const browserStats = {};
-    const osStats = {};
-    const refererStats = {};
-    const dailyClicks = {};
+    const [facetResult] = await ClickEvent.aggregate([
+      { $match: { shortUrlId: shortUrl._id } },
+      {
+        $facet: {
+          devices: [
+            { $group: { _id: { $ifNull: ["$device", "Desktop"] }, count: { $sum: 1 } } },
+          ],
+          browsers: [
+            { $group: { _id: { $ifNull: ["$browser", "Unknown"] }, count: { $sum: 1 } } },
+          ],
+          oses: [
+            { $group: { _id: { $ifNull: ["$os", "Unknown"] }, count: { $sum: 1 } } },
+          ],
+          referers: [
+            { $group: { _id: { $ifNull: ["$referer", "Direct"] }, count: { $sum: 1 } } },
+          ],
+          daily: [
+            {
+              $group: {
+                _id: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } },
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { _id: 1 } },
+          ],
+          recent: [{ $sort: { timestamp: -1 } }, { $limit: 20 }],
+        },
+      },
+    ]);
 
-    shortUrl.clicksData.forEach((click) => {
-      deviceStats[click.device] = (deviceStats[click.device] || 0) + 1;
-      browserStats[click.browser] = (browserStats[click.browser] || 0) + 1;
-      osStats[click.os] = (osStats[click.os] || 0) + 1;
-      refererStats[click.referer] = (refererStats[click.referer] || 0) + 1;
+    const toRecord = (items = []) => {
+      const map = {};
+      for (const item of items) {
+        if (item._id) map[item._id] = item.count;
+      }
+      return map;
+    };
 
-      const date = click.timestamp.toISOString().split("T")[0];
-      dailyClicks[date] = (dailyClicks[date] || 0) + 1;
-    });
+    const deviceStats = toRecord(facetResult?.devices);
+    const browserStats = toRecord(facetResult?.browsers);
+    const osStats = toRecord(facetResult?.oses);
+    const refererStats = toRecord(facetResult?.referers);
+    const dailyClicks = toRecord(facetResult?.daily);
+
+    // Merge legacy embedded clicksData if present from earlier links
+    const legacyClicks = Array.isArray(shortUrl.clicksData) ? shortUrl.clicksData : [];
+    for (const click of legacyClicks) {
+      const dev = click.device || "Desktop";
+      const brw = click.browser || "Unknown";
+      const os = click.os || "Unknown";
+      const ref = click.referer || "Direct";
+      deviceStats[dev] = (deviceStats[dev] || 0) + 1;
+      browserStats[brw] = (browserStats[brw] || 0) + 1;
+      osStats[os] = (osStats[os] || 0) + 1;
+      refererStats[ref] = (refererStats[ref] || 0) + 1;
+      if (click.timestamp) {
+        const date = new Date(click.timestamp).toISOString().split("T")[0];
+        dailyClicks[date] = (dailyClicks[date] || 0) + 1;
+      }
+    }
+
+    const recentClicks =
+      (facetResult?.recent || []).length > 0
+        ? facetResult.recent
+        : legacyClicks.slice(-20).reverse();
 
     res.status(200).json({
       status: "success",
@@ -817,7 +892,7 @@ export const getUrlStats = async (req, res, next) => {
         osStats,
         refererStats,
         dailyClicks,
-        recentClicks: shortUrl.clicksData.slice(-20).reverse(),
+        recentClicks,
       },
     });
   } catch (error) {
