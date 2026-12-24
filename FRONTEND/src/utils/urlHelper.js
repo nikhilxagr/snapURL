@@ -16,6 +16,56 @@ export const RESERVED_ALIASES = new Set([
   "sitemap",
 ]);
 
+function getSelfHostnames() {
+  const hosts = new Set([
+    "snapurl-url-shortner.vercel.app",
+    "snapurl-url-shortner.onrender.com",
+  ]);
+
+  if (typeof window !== "undefined" && window.location.hostname) {
+    hosts.add(window.location.hostname.toLowerCase());
+  }
+
+  const envUrls = [
+    import.meta.env.VITE_APP_URL,
+    import.meta.env.VITE_API_URL,
+  ];
+  for (const val of envUrls) {
+    if (!val) continue;
+    try {
+      hosts.add(new URL(val).hostname.toLowerCase());
+    } catch {
+      // Ignore invalid env url
+    }
+  }
+  return hosts;
+}
+
+function isPrivateHost(hostname = "") {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+
+  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return false;
+
+  const a = Number(match[1]);
+  const b = Number(match[2]);
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
 export function normalizeDestinationUrl(rawValue = "") {
   const trimmed = String(rawValue).trim();
   if (!trimmed) {
@@ -34,13 +84,25 @@ export function normalizeDestinationUrl(rawValue = "") {
       };
     }
 
-    if (
-      !parsed.hostname ||
-      (!parsed.hostname.includes(".") && parsed.hostname !== "localhost")
-    ) {
+    const hostname = parsed.hostname.toLowerCase();
+    if (!hostname || (!hostname.includes(".") && hostname !== "localhost")) {
       return {
         ok: false,
         error: "Enter a valid domain such as example.com",
+      };
+    }
+
+    if (getSelfHostnames().has(hostname)) {
+      return {
+        ok: false,
+        error: "Cannot shorten a snapURL link to prevent redirect loops",
+      };
+    }
+
+    if (isPrivateHost(hostname)) {
+      return {
+        ok: false,
+        error: "Local or private network URLs cannot be shortened",
       };
     }
 

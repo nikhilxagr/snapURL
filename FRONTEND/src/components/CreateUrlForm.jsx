@@ -14,28 +14,16 @@ import toast from "react-hot-toast";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
 import {
+  addGuestLinkId,
+  GUEST_SHORTEN_LIMIT,
+  readStoredGuestCount,
+  saveStoredGuestCount,
+} from "../utils/guestLinks";
+import {
   formatBrandedSlug,
   normalizeDestinationUrl,
   validateCustomAlias,
 } from "../utils/urlHelper";
-
-const GUEST_SHORTEN_LIMIT = 5;
-const GUEST_COUNT_STORAGE_KEY = "snapurl_guest_links_count";
-
-function readStoredGuestCount() {
-  if (typeof window === "undefined") return 0;
-  const raw = Number.parseInt(
-    window.localStorage.getItem(GUEST_COUNT_STORAGE_KEY) || "0",
-    10,
-  );
-  if (!Number.isFinite(raw) || raw < 0) return 0;
-  return Math.min(raw, GUEST_SHORTEN_LIMIT);
-}
-
-function saveStoredGuestCount(count) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(GUEST_COUNT_STORAGE_KEY, String(count));
-}
 
 export default function CreateUrlForm({ onSuccess }) {
   const { user } = useAuth();
@@ -109,6 +97,9 @@ export default function CreateUrlForm({ onSuccess }) {
           Math.min(GUEST_SHORTEN_LIMIT, guestCount + 1);
         setGuestCount(nextCount);
         saveStoredGuestCount(nextCount);
+        if (created?.shortId) {
+          addGuestLinkId(created.shortId);
+        }
       } else {
         queryClient.invalidateQueries({ queryKey: ["dashboard"] });
         queryClient.invalidateQueries({ queryKey: ["my-urls"] });

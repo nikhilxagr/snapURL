@@ -1,16 +1,47 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useAuth as useClerkAuth,
   useClerk,
   useUser,
 } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import api, { setAuthTokenProvider, setStoredAuthToken } from "../services/api";
 import { AuthContext, CLERK_PUBLISHABLE_KEY } from "./useAuth";
+import {
+  clearGuestLinkStorage,
+  readGuestLinkIds,
+} from "../utils/guestLinks";
+
+async function claimStoredGuestLinks(queryClient) {
+  const shortIds = readGuestLinkIds();
+  if (shortIds.length === 0) return;
+
+  try {
+    const response = await api.post("/short_url/claim", { shortIds });
+    const claimedCount = response.data?.data?.claimedCount || 0;
+    clearGuestLinkStorage();
+
+    if (claimedCount > 0) {
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["my-urls"] });
+      toast.success(
+        `Saved ${claimedCount} guest ${
+          claimedCount === 1 ? "link" : "links"
+        } to your account`,
+      );
+    }
+  } catch {
+    // Keep IDs in storage if network/server failed so a future session can retry.
+  }
+}
 
 function ClerkAuthProvider({ children }) {
   const { isLoaded: authLoaded, isSignedIn, getToken } = useClerkAuth();
   const { isLoaded: userLoaded, user: clerkUser } = useUser();
   const { signOut } = useClerk();
+  const queryClient = useQueryClient();
+  const claimedForUserRef = useRef("");
 
   useEffect(() => {
     setAuthTokenProvider(() => getToken());
@@ -38,6 +69,16 @@ function ClerkAuthProvider({ children }) {
     };
   }, [isSignedIn, clerkUser]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      claimedForUserRef.current = "";
+      return;
+    }
+    if (claimedForUserRef.current === user.id) return;
+    claimedForUserRef.current = user.id;
+    claimStoredGuestLinks(queryClient);
+  }, [user?.id, queryClient]);
+
   const loading = !authLoaded || (Boolean(isSignedIn) && !userLoaded);
 
   const logout = useCallback(async () => {
@@ -60,10 +101,17 @@ function ClerkAuthProvider({ children }) {
 function LegacyAuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      claimStoredGuestLinks(queryClient);
+    }
+  }, [user, queryClient]);
 
   const checkAuth = async () => {
     try {
