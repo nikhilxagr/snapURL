@@ -89,7 +89,7 @@ const shortUrlSchema = new mongoose.Schema(
 
 // Indexes for better performance
 shortUrlSchema.index({ userId: 1, createdAt: -1 });
-shortUrlSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+shortUrlSchema.index({ expiresAt: 1 });
 shortUrlSchema.index({ isDeleted: 1, isActive: 1 });
 
 // Virtual for short URL

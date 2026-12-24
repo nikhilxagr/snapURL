@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import ShortUrl from "../models/short_url.model.js";
 import QRCode from "qrcode";
 import validator from "validator";
@@ -26,6 +27,9 @@ const RESERVED_ALIASES = new Set([
   "sitemap",
 ]);
 
+const BOT_UA_PATTERN =
+  /bot|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|slackbot|discordbot|twitterbot|telegrambot|linkedinbot|pinterest|applebot|semrush|ahrefs|headlesschrome|curl\/|wget\/|python-requests|node-fetch|axios\/|uptimerobot/i;
+
 // Lightweight in-memory redirect cache to avoid repeated DB lookups on hot links.
 const redirectCache = new Map();
 
@@ -40,7 +44,7 @@ function getCachedLink(slug) {
 }
 
 function setCachedLink(slug, doc) {
-  if (!slug || !doc) return;
+  if (!slug || !doc || doc.maxClicks) return;
   if (redirectCache.size >= CACHE_MAX_ITEMS) {
     const oldestKey = redirectCache.keys().next().value;
     if (oldestKey) redirectCache.delete(oldestKey);
@@ -55,7 +59,6 @@ function setCachedLink(slug, doc) {
       isDeleted: doc.isDeleted,
       expiresAt: doc.expiresAt,
       maxClicks: doc.maxClicks,
-      clicks: doc.clicks,
       hasPassword: Boolean(doc.password),
     },
     expiresAtMs: Date.now() + CACHE_TTL_MS,
@@ -77,6 +80,97 @@ function resolveBaseUrl(req) {
   return "http://localhost:3000";
 }
 
+function extractHostnamesFromEnv() {
+  const raw = [
+    process.env.APP_URL,
+    process.env.FRONTEND_URL,
+    ...(process.env.FRONTEND_URLS || "").split(","),
+    "https://snapurl-url-shortner.vercel.app",
+    "https://snapurl-url-shortner.onrender.com",
+  ];
+
+  const hosts = new Set();
+  for (const item of raw) {
+    if (!item) continue;
+    try {
+      hosts.add(new URL(item.trim()).hostname.toLowerCase());
+    } catch {
+      // Ignore malformed env values
+    }
+  }
+  return hosts;
+}
+
+function isPrivateOrLoopbackHost(hostname = "") {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4Match) return false;
+
+  const a = Number(ipv4Match[1]);
+  const b = Number(ipv4Match[2]);
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
+function validateTargetSafety(targetUrl, req) {
+  let parsed;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    return { ok: false, message: "Invalid URL format" };
+  }
+
+  const targetHost = parsed.hostname.toLowerCase();
+  const selfHosts = extractHostnamesFromEnv();
+  const reqHost = (req.get("host") || "").split(":")[0].toLowerCase();
+  if (reqHost) selfHosts.add(reqHost);
+
+  if (selfHosts.has(targetHost)) {
+    return {
+      ok: false,
+      message: "Cannot shorten a snapURL link to prevent redirect loops",
+    };
+  }
+
+  if (isPrivateOrLoopbackHost(targetHost)) {
+    return {
+      ok: false,
+      message: "Local or private network URLs cannot be shortened",
+    };
+  }
+
+  return { ok: true };
+}
+
+function isBotRequest(userAgent = "") {
+  if (!userAgent) return false;
+  return BOT_UA_PATTERN.test(userAgent);
+}
+
+function hashVisitorIp(ip = "") {
+  if (!ip) return "";
+  const salt = process.env.JWT_SECRET || "snapurl-salt";
+  return crypto
+    .createHash("sha256")
+    .update(`${ip}:${salt}`)
+    .digest("hex")
+    .slice(0, 16);
+}
+
 function escapeHtml(value = "") {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -86,7 +180,13 @@ function escapeHtml(value = "") {
     .replace(/'/g, "&#39;");
 }
 
-function renderStatusHtml({ title, message, slug, showPasswordForm = false, errorText = "" }) {
+function renderStatusHtml({
+  title,
+  message,
+  slug,
+  showPasswordForm = false,
+  errorText = "",
+}) {
   const safeSlug = escapeHtml(slug);
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message);
@@ -168,7 +268,8 @@ export const createShortUrl = async (req, res, next) => {
       tags,
     } = req.body;
 
-    const normalizedUrl = typeof originalUrl === "string" ? originalUrl.trim() : "";
+    const normalizedUrl =
+      typeof originalUrl === "string" ? originalUrl.trim() : "";
     if (!normalizedUrl) {
       return res.status(400).json({
         status: "error",
@@ -184,8 +285,15 @@ export const createShortUrl = async (req, res, next) => {
     ) {
       return res.status(400).json({
         status: "error",
-        message:
-          "Invalid URL format. Must start with http:// or https://",
+        message: "Invalid URL format. Must start with http:// or https://",
+      });
+    }
+
+    const safety = validateTargetSafety(normalizedUrl, req);
+    if (!safety.ok) {
+      return res.status(400).json({
+        status: "error",
+        message: safety.message,
       });
     }
 
@@ -243,7 +351,10 @@ export const createShortUrl = async (req, res, next) => {
     const shortUrl = new ShortUrl({
       originalUrl: normalizedUrl,
       customAlias: normalizedAlias || undefined,
-      title: typeof title === "string" && title.trim() ? title.trim().slice(0, 100) : undefined,
+      title:
+        typeof title === "string" && title.trim()
+          ? title.trim().slice(0, 100)
+          : undefined,
       description:
         typeof description === "string" && description.trim()
           ? description.trim().slice(0, 500)
@@ -300,6 +411,45 @@ export const createShortUrl = async (req, res, next) => {
   }
 };
 
+// Claim guest-created links after user signs in / registers
+export const claimGuestUrls = async (req, res, next) => {
+  try {
+    const rawIds = Array.isArray(req.body?.shortIds) ? req.body.shortIds : [];
+    const cleanIds = Array.from(
+      new Set(
+        rawIds
+          .map((item) => (typeof item === "string" ? item.trim() : ""))
+          .filter((id) => /^[a-zA-Z0-9-_]{2,40}$/.test(id)),
+      ),
+    ).slice(0, 10);
+
+    if (cleanIds.length === 0) {
+      return res.status(200).json({
+        status: "success",
+        data: { claimedCount: 0 },
+      });
+    }
+
+    const lowerIds = cleanIds.map((id) => id.toLowerCase());
+
+    const result = await ShortUrl.updateMany(
+      {
+        isDeleted: false,
+        $or: [{ shortId: { $in: cleanIds } }, { customAlias: { $in: lowerIds } }],
+        $and: [{ $or: [{ userId: { $exists: false } }, { userId: null }] }],
+      },
+      { $set: { userId: req.user._id } },
+    );
+
+    res.status(200).json({
+      status: "success",
+      data: { claimedCount: result.modifiedCount || 0 },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Redirect from short URL
 export const redirectFromShortUrl = async (req, res, next) => {
   try {
@@ -307,14 +457,18 @@ export const redirectFromShortUrl = async (req, res, next) => {
     const { password } = req.query;
     const slug = typeof id === "string" ? id.trim() : "";
     const wantsHtml = Boolean(req.accepts("html") && !req.xhr);
+    const userAgent = req.headers["user-agent"] || "";
+    const isBot = isBotRequest(userAgent);
 
     let shortUrl = getCachedLink(slug);
 
-    if (!shortUrl || shortUrl.hasPassword) {
+    if (!shortUrl || shortUrl.hasPassword || shortUrl.maxClicks) {
       const dbDoc = await ShortUrl.findOne({
         $or: [{ shortId: slug }, { customAlias: slug.toLowerCase() }],
         isDeleted: false,
-      }).select("+password originalUrl shortId customAlias isActive isDeleted expiresAt maxClicks clicks");
+      }).select(
+        "+password originalUrl shortId customAlias isActive isDeleted expiresAt maxClicks clicks",
+      );
 
       if (!dbDoc) {
         if (wantsHtml) {
@@ -403,22 +557,16 @@ export const redirectFromShortUrl = async (req, res, next) => {
         isDeleted: dbDoc.isDeleted,
         expiresAt: dbDoc.expiresAt,
         maxClicks: dbDoc.maxClicks,
-        clicks: dbDoc.clicks,
       };
     } else {
-      // Validate cached TTL & click bounds before redirecting
       const isExpired =
         shortUrl.expiresAt && new Date() > new Date(shortUrl.expiresAt);
-      const reachedMax =
-        shortUrl.maxClicks && shortUrl.clicks >= shortUrl.maxClicks;
 
-      if (!shortUrl.isActive || shortUrl.isDeleted || isExpired || reachedMax) {
+      if (!shortUrl.isActive || shortUrl.isDeleted || isExpired) {
         redirectCache.delete(slug);
         const message = isExpired
           ? "This link has expired"
-          : reachedMax
-            ? "This link has reached its maximum number of clicks"
-            : "This link is no longer available";
+          : "This link is no longer available";
 
         if (wantsHtml) {
           return res
@@ -427,26 +575,46 @@ export const redirectFromShortUrl = async (req, res, next) => {
         }
         return res.status(410).json({ status: "error", message });
       }
-      shortUrl.clicks += 1;
     }
 
-    const parser = new UAParser(req.headers["user-agent"]);
-    const result = parser.getResult();
+    if (!isBot) {
+      const parser = new UAParser(userAgent);
+      const result = parser.getResult();
+      const rawIp = req.ip || req.connection?.remoteAddress || "";
 
-    const clickData = {
-      timestamp: new Date(),
-      ip: req.ip || req.connection?.remoteAddress,
-      userAgent: req.headers["user-agent"],
-      referer: req.headers.referer || req.headers.referrer || "Direct",
-      device: result.device.type || "Desktop",
-      browser: result.browser.name || "Unknown",
-      os: result.os.name || "Unknown",
-    };
+      const clickData = {
+        timestamp: new Date(),
+        ip: hashVisitorIp(rawIp),
+        userAgent: userAgent.slice(0, 300),
+        referer: req.headers.referer || req.headers.referrer || "Direct",
+        device: result.device.type || "Desktop",
+        browser: result.browser.name || "Unknown",
+        os: result.os.name || "Unknown",
+      };
 
-    await ShortUrl.updateOne(
-      { _id: shortUrl._id },
-      { $inc: { clicks: 1 }, $push: { clicksData: clickData } },
-    );
+      const updateFilter = shortUrl.maxClicks
+        ? {
+            _id: shortUrl._id,
+            clicks: { $lt: shortUrl.maxClicks },
+          }
+        : { _id: shortUrl._id };
+
+      const updateResult = await ShortUrl.updateOne(updateFilter, {
+        $inc: { clicks: 1 },
+        $push: { clicksData: clickData },
+      });
+
+      if (shortUrl.maxClicks && updateResult.modifiedCount === 0) {
+        redirectCache.delete(slug);
+        const message = "This link has reached its maximum number of clicks";
+        if (wantsHtml) {
+          return res
+            .status(410)
+            .send(renderStatusHtml({ title: "Link unavailable", message, slug }));
+        }
+        return res.status(410).json({ status: "error", message });
+      }
+    }
 
     res.redirect(shortUrl.originalUrl);
   } catch (error) {

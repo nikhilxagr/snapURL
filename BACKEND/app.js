@@ -5,7 +5,8 @@ import shortUrlRoutes from "./src/routes/short_url.route.js";
 import user_routes from "./src/routes/user.routes.js";
 import auth_routes from "./src/routes/auth.routes.js";
 import analytics_routes from "./src/routes/analytics.routes.js";
-import { redirectFromShortUrl } from "./src/controller/short_Url.controller.js";
+import { redirectFromShortUrl } from "./src/controller/short_url.controller.js";
+import ShortUrl from "./src/models/short_url.model.js";
 import { errorHandler } from "./src/utils/errorHandler.js";
 import cors from "cors";
 import { attachUser } from "./src/utils/attachUser.js";
@@ -81,12 +82,6 @@ const limiter = rateLimit({
   skip: (req) => req.path === "/health",
 });
 
-const createLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 20,
-  message: "Too many URLs created, please try again later.",
-});
-
 app.use("/api", limiter);
 
 app.use(cookieParser());
@@ -145,7 +140,7 @@ app.use((req, res, next) => {
 
 app.use(attachUser);
 
-app.use("/api/short_url", createLimiter, shortUrlRoutes);
+app.use("/api/short_url", shortUrlRoutes);
 app.use("/api/users", user_routes);
 app.use("/api/auth", auth_routes);
 app.use("/api/analytics", analytics_routes);
@@ -163,6 +158,25 @@ app.use(errorHandler);
 
 let isConnectingDatabase = false;
 
+const ensureNonTtlExpiryIndex = async () => {
+  try {
+    const indexes = await ShortUrl.collection.indexes();
+    const legacyTtl = indexes.find(
+      (idx) =>
+        idx.name === "expiresAt_1" && idx.expireAfterSeconds !== undefined,
+    );
+    if (legacyTtl) {
+      await ShortUrl.collection.dropIndex("expiresAt_1");
+      await ShortUrl.syncIndexes();
+      console.log("Dropped legacy TTL index on expiresAt");
+    }
+  } catch (err) {
+    if (err?.code !== 26) {
+      console.warn("Expiry index check warning:", err.message);
+    }
+  }
+};
+
 export const connectDatabaseWithRetry = async () => {
   if (isDatabaseReady() || isConnectingDatabase) return;
 
@@ -175,6 +189,7 @@ export const connectDatabaseWithRetry = async () => {
   try {
     await connectDB();
     console.log("MongoDB connected successfully");
+    await ensureNonTtlExpiryIndex();
   } catch (error) {
     console.error("MongoDB connection failed:", error.message);
     setTimeout(connectDatabaseWithRetry, 15000);
