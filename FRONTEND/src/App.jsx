@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -12,15 +12,24 @@ import { queryClient } from "./lib/queryClient";
 import PrivateRoute from "./components/PrivateRoute";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
-import Features from "./pages/Features";
-import HowItWorks from "./pages/HowItWorks";
-import Dashboard from "./pages/Dashboard";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import MyLinks from "./pages/MyLinks";
-import LinkDetails from "./pages/LinkDetails";
-import RedirectSlug from "./pages/RedirectSlug";
 import api from "./services/api";
+
+const Features = lazy(() => import("./pages/Features"));
+const HowItWorks = lazy(() => import("./pages/HowItWorks"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const MyLinks = lazy(() => import("./pages/MyLinks"));
+const LinkDetails = lazy(() => import("./pages/LinkDetails"));
+const RedirectSlug = lazy(() => import("./pages/RedirectSlug"));
+
+function PageLoader() {
+  return (
+    <div className="grid min-h-[50vh] place-items-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--hairline-strong)] border-t-[var(--accent)]" />
+    </div>
+  );
+}
 
 function App() {
   useEffect(() => {
@@ -47,45 +56,47 @@ function App() {
             }}
           />
 
-          <Routes>
-            <Route path="/" element={<Layout />}>
-              <Route index element={<Home />} />
-              <Route path="features" element={<Features />} />
-              <Route path="how-it-works" element={<HowItWorks />} />
-              <Route path="login/*" element={<Login />} />
-              <Route path="register/*" element={<Register />} />
-              <Route path="sign-in/*" element={<Login />} />
-              <Route path="sign-up/*" element={<Register />} />
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/" element={<Layout />}>
+                <Route index element={<Home />} />
+                <Route path="features" element={<Features />} />
+                <Route path="how-it-works" element={<HowItWorks />} />
+                <Route path="login/*" element={<Login />} />
+                <Route path="register/*" element={<Register />} />
+                <Route path="sign-in/*" element={<Login />} />
+                <Route path="sign-up/*" element={<Register />} />
 
-              <Route
-                path="dashboard"
-                element={
-                  <PrivateRoute>
-                    <Dashboard />
-                  </PrivateRoute>
-                }
-              />
-              <Route
-                path="my-links"
-                element={
-                  <PrivateRoute>
-                    <MyLinks />
-                  </PrivateRoute>
-                }
-              />
-              <Route
-                path="link/:id"
-                element={
-                  <PrivateRoute>
-                    <LinkDetails />
-                  </PrivateRoute>
-                }
-              />
+                <Route
+                  path="dashboard"
+                  element={
+                    <PrivateRoute>
+                      <Dashboard />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="my-links"
+                  element={
+                    <PrivateRoute>
+                      <MyLinks />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="link/:id"
+                  element={
+                    <PrivateRoute>
+                      <LinkDetails />
+                    </PrivateRoute>
+                  }
+                />
 
-              <Route path=":shortId" element={<RedirectSlug />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
+                <Route path=":shortId" element={<RedirectSlug />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </Suspense>
         </Router>
       </AuthProvider>
     </QueryClientProvider>

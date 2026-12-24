@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart2, Copy, Plus, Search, Trash2 } from "lucide-react";
+import {
+  BarChart2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/useAuth";
 import api from "../services/api";
@@ -11,35 +19,45 @@ import {
   resolveWorkingShortUrl,
 } from "../utils/urlHelper";
 
+const PAGE_LIMIT = 15;
+
 export default function MyLinks() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim());
+      setPage(1);
     }, 250);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const {
-    data: links = [],
-    isLoading,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ["my-urls", user?.id || "anon", debouncedSearch],
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["my-urls", user?.id || "anon", debouncedSearch, page],
     queryFn: async () => {
       const response = await api.get("/short_url/my-urls", {
-        params: { page: 1, limit: 50, search: debouncedSearch },
+        params: { page, limit: PAGE_LIMIT, search: debouncedSearch },
       });
-      return response.data.data.urls || [];
+      return {
+        urls: response.data.data?.urls || [],
+        pagination: response.data.data?.pagination || {
+          page: 1,
+          limit: PAGE_LIMIT,
+          total: 0,
+          pages: 1,
+        },
+      };
     },
     enabled: Boolean(user),
     placeholderData: (previousData) => previousData,
   });
+
+  const links = data?.urls || [];
+  const pagination = data?.pagination || { page: 1, pages: 1, total: links.length };
 
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
@@ -47,6 +65,9 @@ export default function MyLinks() {
     },
     onSuccess: () => {
       toast.success("Link deleted");
+      if (links.length === 1 && page > 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
       queryClient.invalidateQueries({ queryKey: ["my-urls"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
@@ -104,7 +125,7 @@ export default function MyLinks() {
               My links
             </h1>
             <span className="font-mono text-[13px] text-[var(--ink-muted)] tabular-nums">
-              {links.length}
+              {pagination.total}
             </span>
           </div>
           <p className="mt-1.5 text-[14px] text-[var(--ink-secondary)]">
@@ -229,6 +250,36 @@ export default function MyLinks() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {pagination.pages > 1 && (
+          <div className="flex items-center justify-between border-t border-[var(--hairline)] bg-[var(--bg-card-tint)] px-6 py-3">
+            <span className="font-mono text-[12px] text-[var(--ink-muted)] tabular-nums">
+              Page {page} of {pagination.pages}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                disabled={page <= 1}
+                className="btn-secondary btn-sm disabled:opacity-45"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPage((prev) => Math.min(pagination.pages, prev + 1))
+                }
+                disabled={page >= pagination.pages}
+                className="btn-secondary btn-sm disabled:opacity-45"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
         )}
       </div>
