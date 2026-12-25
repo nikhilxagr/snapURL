@@ -181,6 +181,12 @@ npm run dev --prefix FRONTEND
 
 ---
 
+## Contributing & License
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull request guidelines. Licensed under the [MIT License](LICENSE).
+
+---
+
 <div align="center">
 
 [![GitHub Repo](https://img.shields.io/badge/Repository-snapurl--URL--SHORTNER-0f766e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER)
