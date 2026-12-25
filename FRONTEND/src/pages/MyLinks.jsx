@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Pause,
+  Play,
   Plus,
   Search,
   Trash2,
@@ -58,6 +60,22 @@ export default function MyLinks() {
 
   const links = data?.urls || [];
   const pagination = data?.pagination || { page: 1, pages: 1, total: links.length };
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: async ({ id, isActive }) => {
+      await api.patch(`/short_url/${id}`, { isActive });
+      return { id, isActive };
+    },
+    onSuccess: ({ id, isActive }) => {
+      toast.success(isActive ? "Link activated" : "Link paused");
+      queryClient.invalidateQueries({ queryKey: ["my-urls"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["link-details", id] });
+    },
+    onError: () => {
+      toast.error("Failed to update link status");
+    },
+  });
 
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
@@ -212,7 +230,9 @@ export default function MyLinks() {
 
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
                     <span className="font-mono text-[13px] text-[var(--ink-primary)] tabular-nums">
-                      {link.clicks.toLocaleString()} clicks
+                      {link.maxClicks
+                        ? `${link.clicks.toLocaleString()} / ${link.maxClicks.toLocaleString()}`
+                        : `${link.clicks.toLocaleString()} clicks`}
                     </span>
 
                     <div className="flex items-center gap-1">
@@ -224,6 +244,26 @@ export default function MyLinks() {
                         aria-label="Copy short URL"
                       >
                         <Copy className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleActiveMutation.mutate({
+                            id: link._id,
+                            isActive: !link.isActive,
+                          })
+                        }
+                        disabled={toggleActiveMutation.isPending}
+                        className="icon-btn"
+                        title={link.isActive ? "Pause link" : "Activate link"}
+                        aria-label={link.isActive ? "Pause link" : "Activate link"}
+                      >
+                        {link.isActive ? (
+                          <Pause className="h-4 w-4" strokeWidth={1.5} />
+                        ) : (
+                          <Play className="h-4 w-4" strokeWidth={1.5} />
+                        )}
                       </button>
 
                       <Link

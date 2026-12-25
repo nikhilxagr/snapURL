@@ -5,11 +5,15 @@ import QRCode from "qrcode";
 import validator from "validator";
 import UAParser from "ua-parser-js";
 import bcrypt from "bcryptjs";
+import {
+  enqueueClickEvent,
+  getCachedRedirect,
+  invalidateCachedRedirect,
+  setCachedRedirect,
+} from "../services/redisQueue.js";
 
 const GUEST_SHORTEN_LIMIT = 5;
 const GUEST_COOKIE_NAME = "snapurl_guest_count";
-const CACHE_TTL_MS = 60 * 1000;
-const CACHE_MAX_ITEMS = 1000;
 const RESERVED_ALIASES = new Set([
   "api",
   "health",
@@ -30,48 +34,6 @@ const RESERVED_ALIASES = new Set([
 
 const BOT_UA_PATTERN =
   /bot|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|slackbot|discordbot|twitterbot|telegrambot|linkedinbot|pinterest|applebot|semrush|ahrefs|headlesschrome|curl\/|wget\/|python-requests|node-fetch|axios\/|uptimerobot/i;
-
-// Lightweight in-memory redirect cache to avoid repeated DB lookups on hot links.
-const redirectCache = new Map();
-
-function getCachedLink(slug) {
-  const entry = redirectCache.get(slug);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAtMs) {
-    redirectCache.delete(slug);
-    return null;
-  }
-  return entry.data;
-}
-
-function setCachedLink(slug, doc) {
-  if (!slug || !doc || doc.maxClicks) return;
-  if (redirectCache.size >= CACHE_MAX_ITEMS) {
-    const oldestKey = redirectCache.keys().next().value;
-    if (oldestKey) redirectCache.delete(oldestKey);
-  }
-  redirectCache.set(slug, {
-    data: {
-      _id: doc._id,
-      userId: doc.userId || null,
-      originalUrl: doc.originalUrl,
-      shortId: doc.shortId,
-      customAlias: doc.customAlias,
-      isActive: doc.isActive,
-      isDeleted: doc.isDeleted,
-      expiresAt: doc.expiresAt,
-      maxClicks: doc.maxClicks,
-      hasPassword: Boolean(doc.password),
-    },
-    expiresAtMs: Date.now() + CACHE_TTL_MS,
-  });
-}
-
-function invalidateCachedLink(doc) {
-  if (!doc) return;
-  if (doc.shortId) redirectCache.delete(doc.shortId);
-  if (doc.customAlias) redirectCache.delete(doc.customAlias);
-}
 
 function resolveBaseUrl(req) {
   const configured = (process.env.APP_URL || "").trim().replace(/\/+$/, "");
@@ -350,6 +312,22 @@ export const createShortUrl = async (req, res, next) => {
       hashedPassword = await bcrypt.hash(password.trim(), 10);
     }
 
+    // Validate maxClicks if provided
+    let parsedMaxClicks;
+    if (maxClicks !== undefined && maxClicks !== "" && maxClicks !== null) {
+      parsedMaxClicks = Number.parseInt(maxClicks, 10);
+      if (
+        !Number.isFinite(parsedMaxClicks) ||
+        parsedMaxClicks < 1 ||
+        parsedMaxClicks > 1000000
+      ) {
+        return res.status(400).json({
+          status: "error",
+          message: "Max clicks must be between 1 and 1,000,000",
+        });
+      }
+    }
+
     const shortUrl = new ShortUrl({
       originalUrl: normalizedUrl,
       customAlias: normalizedAlias || undefined,
@@ -364,7 +342,7 @@ export const createShortUrl = async (req, res, next) => {
       userId: req.user?._id,
       expiresAt,
       password: hashedPassword,
-      maxClicks: maxClicks || undefined,
+      maxClicks: parsedMaxClicks || undefined,
       tags: tags || [],
     });
 
@@ -377,7 +355,7 @@ export const createShortUrl = async (req, res, next) => {
     shortUrl.qrCode = qrCodeDataUrl;
     await shortUrl.save();
 
-    setCachedLink(slug, shortUrl);
+    await setCachedRedirect(slug, shortUrl);
 
     let guestQuota = null;
     if (!req.user) {
@@ -404,6 +382,7 @@ export const createShortUrl = async (req, res, next) => {
         title: shortUrl.title,
         description: shortUrl.description,
         expiresAt: shortUrl.expiresAt,
+        maxClicks: shortUrl.maxClicks || null,
         createdAt: shortUrl.createdAt,
         ...(guestQuota ? { guestQuota } : {}),
       },
@@ -459,7 +438,7 @@ export const claimGuestUrls = async (req, res, next) => {
     );
 
     for (const doc of unclaimedDocs) {
-      invalidateCachedLink(doc);
+      await invalidateCachedRedirect(doc);
     }
 
     res.status(200).json({
@@ -481,7 +460,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
     const userAgent = req.headers["user-agent"] || "";
     const isBot = isBotRequest(userAgent);
 
-    let shortUrl = getCachedLink(slug);
+    let shortUrl = await getCachedRedirect(slug);
 
     if (!shortUrl || shortUrl.hasPassword || shortUrl.maxClicks) {
       const dbDoc = await ShortUrl.findOne({
@@ -508,7 +487,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
       }
 
       if (!dbDoc.canAccess()) {
-        invalidateCachedLink(dbDoc);
+        await invalidateCachedRedirect(dbDoc);
         let message = "This link is no longer available";
         if (dbDoc.isExpired()) message = "This link has expired";
         if (dbDoc.hasReachedMaxClicks())
@@ -570,7 +549,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
         }
       }
 
-      setCachedLink(slug, dbDoc);
+      await setCachedRedirect(slug, dbDoc);
       shortUrl = {
         _id: dbDoc._id,
         userId: dbDoc.userId || null,
@@ -585,7 +564,7 @@ export const redirectFromShortUrl = async (req, res, next) => {
         shortUrl.expiresAt && new Date() > new Date(shortUrl.expiresAt);
 
       if (!shortUrl.isActive || shortUrl.isDeleted || isExpired) {
-        redirectCache.delete(slug);
+        await invalidateCachedRedirect({ shortId: slug, customAlias: slug });
         const message = isExpired
           ? "This link has expired"
           : "This link is no longer available";
@@ -616,29 +595,33 @@ export const redirectFromShortUrl = async (req, res, next) => {
         os: result.os.name || "Unknown",
       };
 
-      const updateFilter = shortUrl.maxClicks
-        ? {
-            _id: shortUrl._id,
-            clicks: { $lt: shortUrl.maxClicks },
+      if (shortUrl.maxClicks) {
+        const updateResult = await ShortUrl.updateOne(
+          { _id: shortUrl._id, clicks: { $lt: shortUrl.maxClicks } },
+          { $inc: { clicks: 1 } },
+        );
+
+        if (updateResult.modifiedCount === 0) {
+          await invalidateCachedRedirect({ shortId: slug, customAlias: slug });
+          const message = "This link has reached its maximum number of clicks";
+          if (wantsHtml) {
+            return res
+              .status(410)
+              .send(renderStatusHtml({ title: "Link unavailable", message, slug }));
           }
-        : { _id: shortUrl._id };
-
-      const updateResult = await ShortUrl.updateOne(updateFilter, {
-        $inc: { clicks: 1 },
-      });
-
-      if (shortUrl.maxClicks && updateResult.modifiedCount === 0) {
-        redirectCache.delete(slug);
-        const message = "This link has reached its maximum number of clicks";
-        if (wantsHtml) {
-          return res
-            .status(410)
-            .send(renderStatusHtml({ title: "Link unavailable", message, slug }));
+          return res.status(410).json({ status: "error", message });
         }
-        return res.status(410).json({ status: "error", message });
-      }
 
-      await ClickEvent.create(clickEventDoc);
+        await ClickEvent.create(clickEventDoc);
+      } else {
+        const queued = await enqueueClickEvent(clickEventDoc);
+        if (!queued) {
+          await Promise.all([
+            ShortUrl.updateOne({ _id: shortUrl._id }, { $inc: { clicks: 1 } }),
+            ClickEvent.create(clickEventDoc),
+          ]);
+        }
+      }
     }
 
     res.redirect(shortUrl.originalUrl);
@@ -751,17 +734,26 @@ export const updateUrl = async (req, res, next) => {
       });
     }
 
-    if (title !== undefined) shortUrl.title = title;
-    if (description !== undefined) shortUrl.description = description;
-    if (isActive !== undefined) shortUrl.isActive = isActive;
+    if (title !== undefined) {
+      shortUrl.title = typeof title === "string" ? title.trim().slice(0, 100) : "";
+    }
+    if (description !== undefined) {
+      shortUrl.description =
+        typeof description === "string" ? description.trim().slice(0, 500) : "";
+    }
+    if (isActive !== undefined) shortUrl.isActive = Boolean(isActive);
     if (tags !== undefined) shortUrl.tags = tags;
 
     await shortUrl.save();
-    invalidateCachedLink(shortUrl);
+    await invalidateCachedRedirect(shortUrl);
+
+    const sanitized = shortUrl.toObject();
+    delete sanitized.clicksData;
+    delete sanitized.password;
 
     res.status(200).json({
       status: "success",
-      data: shortUrl,
+      data: sanitized,
     });
   } catch (error) {
     next(error);
@@ -788,7 +780,7 @@ export const deleteUrl = async (req, res, next) => {
 
     shortUrl.isDeleted = true;
     await shortUrl.save();
-    invalidateCachedLink(shortUrl);
+    await invalidateCachedRedirect(shortUrl);
 
     res.status(200).json({
       status: "success",

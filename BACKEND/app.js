@@ -6,6 +6,11 @@ import user_routes from "./src/routes/user.routes.js";
 import auth_routes from "./src/routes/auth.routes.js";
 import analytics_routes from "./src/routes/analytics.routes.js";
 import { redirectFromShortUrl } from "./src/controller/short_url.controller.js";
+import {
+  getRedisStatus,
+  startClickQueueWorker,
+  stopClickQueueWorker,
+} from "./src/services/redisQueue.js";
 import ShortUrl from "./src/models/short_url.model.js";
 import { errorHandler } from "./src/utils/errorHandler.js";
 import cors from "cors";
@@ -116,6 +121,7 @@ app.get("/api/health", (req, res) => {
     status: "success",
     message: "Server is running",
     database: isDatabaseReady() ? "connected" : "disconnected",
+    redis: getRedisStatus(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -219,6 +225,7 @@ export const startServer = () => {
   const shutdown = (signal) => {
     console.log(`${signal} received, closing server...`);
     server.close(async () => {
+      await stopClickQueueWorker();
       await mongoose.connection.close();
       process.exit(0);
     });
@@ -227,6 +234,7 @@ export const startServer = () => {
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 
+  startClickQueueWorker();
   connectDatabaseWithRetry();
 };
 

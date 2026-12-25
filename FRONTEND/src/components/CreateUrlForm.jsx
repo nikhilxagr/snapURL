@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Link2,
   Lock,
+  MousePointerClick,
   SlidersHorizontal,
   Tag,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export default function CreateUrlForm({ onSuccess }) {
   const [options, setOptions] = useState({
     customAlias: "",
     title: "",
+    maxClicks: "",
     password: "",
     expiresIn: "",
   });
@@ -77,6 +79,19 @@ export default function CreateUrlForm({ onSuccess }) {
       }
     }
 
+    let parsedMaxClicks;
+    if (options.maxClicks.trim()) {
+      parsedMaxClicks = Number.parseInt(options.maxClicks, 10);
+      if (
+        !Number.isFinite(parsedMaxClicks) ||
+        parsedMaxClicks < 1 ||
+        parsedMaxClicks > 1000000
+      ) {
+        toast.error("Max clicks must be between 1 and 1,000,000");
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -84,6 +99,7 @@ export default function CreateUrlForm({ onSuccess }) {
         originalUrl: urlCheck.url,
         ...(aliasCheck.alias && { customAlias: aliasCheck.alias }),
         ...(user && options.title.trim() && { title: options.title.trim() }),
+        ...(parsedMaxClicks && { maxClicks: parsedMaxClicks }),
         ...(options.password.trim() && { password: options.password.trim() }),
         ...(parsedExpiry && { expiresIn: parsedExpiry }),
       };
@@ -109,7 +125,13 @@ export default function CreateUrlForm({ onSuccess }) {
       onSuccess?.(created);
 
       setUrl("");
-      setOptions({ customAlias: "", title: "", password: "", expiresIn: "" });
+      setOptions({
+        customAlias: "",
+        title: "",
+        maxClicks: "",
+        password: "",
+        expiresIn: "",
+      });
       setShowAdvanced(false);
     } catch (error) {
       if (
@@ -328,25 +350,48 @@ export default function CreateUrlForm({ onSuccess }) {
                   </label>
 
                   {user && (
-                    <label className="block sm:col-span-3">
-                      <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
-                        <Tag
-                          className="h-3.5 w-3.5 text-[var(--ink-muted)]"
-                          strokeWidth={1.5}
+                    <>
+                      <label className="block sm:col-span-2">
+                        <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                          <Tag
+                            className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                            strokeWidth={1.5}
+                          />
+                          Link label (optional)
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={100}
+                          value={options.title}
+                          onChange={(event) =>
+                            updateOption("title", event.target.value)
+                          }
+                          placeholder="Q4 launch deck"
+                          className="field"
                         />
-                        Link label (optional)
-                      </span>
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={options.title}
-                        onChange={(event) =>
-                          updateOption("title", event.target.value)
-                        }
-                        placeholder="Q4 launch deck"
-                        className="field"
-                      />
-                    </label>
+                      </label>
+
+                      <label className="block">
+                        <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-secondary)]">
+                          <MousePointerClick
+                            className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                            strokeWidth={1.5}
+                          />
+                          Max clicks
+                        </span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="1000000"
+                          value={options.maxClicks}
+                          onChange={(event) =>
+                            updateOption("maxClicks", event.target.value)
+                          }
+                          placeholder="Unlimited"
+                          className="field tabular-nums"
+                        />
+                      </label>
+                    </>
                   )}
                 </div>
               )}

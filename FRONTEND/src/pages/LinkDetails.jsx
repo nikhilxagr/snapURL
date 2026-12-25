@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, Copy, Download, ExternalLink } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Pause,
+  Pencil,
+  Play,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import {
@@ -44,7 +53,11 @@ function BreakdownList({ title, data }) {
 export default function LinkDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [descriptionDraft, setDescriptionDraft] = useState("");
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["link-details", id],
@@ -57,6 +70,27 @@ export default function LinkDetails() {
         link: linkRes.data.data,
         stats: statsRes.data.data,
       };
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (payload) => {
+      const response = await api.patch(`/short_url/${id}`, payload);
+      return response.data.data;
+    },
+    onSuccess: (_, variables) => {
+      if (variables.isActive !== undefined) {
+        toast.success(variables.isActive ? "Link activated" : "Link paused");
+      } else {
+        toast.success("Link updated");
+        setIsEditing(false);
+      }
+      queryClient.invalidateQueries({ queryKey: ["link-details", id] });
+      queryClient.invalidateQueries({ queryKey: ["my-urls"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: () => {
+      toast.error("Failed to update link");
     },
   });
 
@@ -114,6 +148,20 @@ export default function LinkDetails() {
     toast.success("QR code downloaded");
   };
 
+  const handleStartEdit = () => {
+    setTitleDraft(link.title || "");
+    setDescriptionDraft(link.description || "");
+    setIsEditing(true);
+  };
+
+  const handleSaveMeta = (event) => {
+    event.preventDefault();
+    updateMutation.mutate({
+      title: titleDraft.trim(),
+      description: descriptionDraft.trim(),
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -130,22 +178,115 @@ export default function LinkDetails() {
             <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[32px]">
               {link.title || "Link details"}
             </h1>
+            {link.description && (
+              <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">
+                {link.description}
+              </p>
+            )}
             <p className="mt-1 font-mono text-[13px] text-[var(--accent)]">
               {brandedSlug}
             </p>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink-primary)]">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                link.isActive ? "bg-[var(--positive)]" : "bg-[var(--ink-muted)]"
-              }`}
-              aria-hidden="true"
-            />
-            {link.isActive ? "Active" : "Inactive"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--ink-primary)]">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  link.isActive
+                    ? "bg-[var(--positive)]"
+                    : "bg-[var(--ink-muted)]"
+                }`}
+                aria-hidden="true"
+              />
+              {link.isActive ? "Active" : "Paused"}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              className="btn-secondary btn-sm"
+            >
+              <Pencil className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
+              Edit label
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateMutation.mutate({ isActive: !link.isActive })
+              }
+              disabled={updateMutation.isPending}
+              className="btn-secondary btn-sm"
+            >
+              {link.isActive ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                  Pause link
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.5} />
+                  Activate link
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
+
+      {isEditing && (
+        <form
+          onSubmit={handleSaveMeta}
+          className="surface-card animate-rise space-y-4 p-6"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
+                Link title
+              </span>
+              <input
+                type="text"
+                maxLength={100}
+                value={titleDraft}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                placeholder="Campaign or asset label"
+                className="field"
+              />
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium text-[var(--ink-secondary)]">
+                Notes
+              </span>
+              <input
+                type="text"
+                maxLength={500}
+                value={descriptionDraft}
+                onChange={(event) => setDescriptionDraft(event.target.value)}
+                placeholder="Optional description"
+                className="field"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={updateMutation.isPending}
+              className="btn-primary btn-sm"
+            >
+              Save changes
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="btn-secondary btn-sm"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_0.5fr]">
         <div className="surface-card overflow-hidden">
@@ -207,6 +348,12 @@ export default function LinkDetails() {
               </dt>
               <dd className="mt-1.5 text-[24px] font-medium text-[var(--ink-primary)] tabular-nums">
                 {(stats?.totalClicks || 0).toLocaleString()}
+                {link.maxClicks ? (
+                  <span className="text-[13px] text-[var(--ink-muted)]">
+                    {" "}
+                    / {link.maxClicks.toLocaleString()}
+                  </span>
+                ) : null}
               </dd>
             </div>
             <div className="p-5">
@@ -214,7 +361,7 @@ export default function LinkDetails() {
                 Status
               </dt>
               <dd className="mt-1.5 text-[15px] font-medium text-[var(--ink-primary)]">
-                {link.isActive ? "Active" : "Inactive"}
+                {link.isActive ? "Active" : "Paused"}
               </dd>
             </div>
             <div className="p-5">

@@ -1,413 +1,194 @@
 <div align="center">
 
-![Header](https://capsule-render.vercel.app/api?type=waving&color=0:667eea,50:764ba2,100:4ECDC4&height=200&section=header&text=snapURL&fontSize=70&fontColor=fff&animation=fadeIn&fontAlignY=25&desc=Your%20Ultimate%20URL%20Shortening%20Solution&descAlignY=55&descSize=20)
+![snapURL Header](https://capsule-render.vercel.app/api?type=waving&color=0:0f2422,50:0f766e,100:f5b82e&height=210&section=header&text=snapURL&fontSize=68&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Fast%20MERN%20URL%20Shortener%20%E2%80%A2%20Redis%20Queue%20%E2%80%A2%20Clerk%20Auth&descAlignY=60&descSize=18)
 
-<img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Link.png" alt="Link" width="120"/>
+[![Live App](https://img.shields.io/badge/Live_App-snapurl.vercel.app-0f766e?style=for-the-badge&logo=vercel&logoColor=white)](https://snapurl-url-shortner.vercel.app)
+[![API Health](https://img.shields.io/badge/API_Server-Render-133c37?style=for-the-badge&logo=render&logoColor=white)](https://snapurl-url-shortner.onrender.com/api/health)
+[![GitHub](https://img.shields.io/badge/Author-@nikhilxagr-f5b82e?style=for-the-badge&logo=github&logoColor=111827)](https://github.com/nikhilxagr)
 
-### 🔗 Shorten Your Links Instantly | Fast • Secure • Reliable
+<br/>
 
-</div>
-
-<div align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=32&duration=2800&pause=2000&color=6366F1&center=true&vCenter=true&width=600&lines=snapURL+🔗;Shorten+Your+Links+Instantly!;Fast+•+Secure+•+Reliable" alt="Typing SVG" />
-</div>
-
-<div align="center">
-  <h1>⚡ snapURL ⚡</h1>
-  <p><strong>Your Ultimate URL Shortening Solution</strong></p>
-</div>
-
----
-
-## 📖 About The Project
-
-**snapURL** is a powerful, full-stack URL shortener application built on the **MERN stack**. Transform your long, unwieldy URLs into clean, shareable short links in seconds! Perfect for social media, marketing campaigns, and keeping your links organized.
-
-The app features a **React** frontend with **React Router DOM** for client-side navigation, an **Express.js** REST API backend, and **MongoDB** (via **Mongoose**) for persistent data storage. Short codes are generated using the **ShortID / NanoID** library to ensure uniqueness and collision safety.
-
-### ✨ Key Features
-
-🔗 **Quick URL Shortening** - Convert long URLs into short, memorable links instantly  
-📊 **Analytics Dashboard** - Track clicks, views, and link performance  
-🎯 **Custom Short URLs** - Create personalized short links for your brand  
-⚡ **Lightning Fast** - Optimized for speed and performance  
-🔒 **Secure Redirects** - Safe and reliable link management  
-📱 **Responsive Design** - Works seamlessly on all devices  
-🎨 **Modern UI/UX** - Clean, intuitive interface with CSS animations  
-💾 **Persistent Storage** - MongoDB-powered data persistence  
-🔄 **RESTful API** - Clean API architecture for easy integration  
-🌐 **CORS Enabled** - Configured for cross-origin resource sharing
-
----
-
-## 🛠️ Tech Stack
-
-<div align="center">
-
-### 🎨 Frontend
-
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![React Router](https://img.shields.io/badge/React_Router_DOM-CA4245?style=for-the-badge&logo=react-router&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript_ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![Axios](https://img.shields.io/badge/Axios-5A29E4?style=for-the-badge&logo=axios&logoColor=white)
-
-### 🖥️ Backend
-
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
-![Mongoose](https://img.shields.io/badge/Mongoose-880000?style=for-the-badge&logo=mongoose&logoColor=white)
-![dotenv](https://img.shields.io/badge/dotenv-ECD53F?style=for-the-badge&logo=dotenv&logoColor=black)
-![CORS](https://img.shields.io/badge/CORS-orange?style=for-the-badge)
-![ShortID](https://img.shields.io/badge/ShortID/NanoID-blueviolet?style=for-the-badge)
-
-### 🔧 Dev Tools
-
-![Nodemon](https://img.shields.io/badge/Nodemon-76D04B?style=for-the-badge&logo=nodemon&logoColor=white)
-![NPM](https://img.shields.io/badge/NPM-CB3837?style=for-the-badge&logo=npm&logoColor=white)
-![VS Code](https://img.shields.io/badge/VS_Code-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white)
-![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)
-![Postman](https://img.shields.io/badge/Postman-FF6C37?style=for-the-badge&logo=postman&logoColor=white)
-
-### ☁️ Database & Hosting
-
-![MongoDB Atlas](https://img.shields.io/badge/MongoDB_Atlas-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
-![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![React Query](https://img.shields.io/badge/React_Query_5-FF4154?style=flat-square&logo=reactquery&logoColor=white)
+![Clerk](https://img.shields.io/badge/Clerk_Auth-6C47FF?style=flat-square&logo=clerk&logoColor=white)
+![Express](https://img.shields.io/badge/Express_4-000000?style=flat-square&logo=express&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis_Queue-DC382D?style=flat-square&logo=redis&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)
 
 </div>
 
 ---
 
-## 🏗️ Project Architecture
+## Tech Stack & Architecture
 
+```mermaid
+flowchart LR
+  U["User Browser"] --> FE["React 19 + Vite + Tailwind v4 (Vercel)"]
+  U <-->|"Sign in / JWT"| CK["Clerk Auth (@clerk/react)"]
+  FE -->|"TanStack React Query (60s Cache)"| API["Express API + @clerk/express (Render)"]
+  FE -->|"Short Slug /:id"| VE["Vercel Edge Rewrite"]
+  VE --> API
+  API <-->|"Link Cache + Click Queue"| RD["Redis (ioredis / Upstash)"]
+  API <-->|"ShortUrl, ClickEvent, User"| DB["MongoDB Atlas (Mongoose)"]
 ```
-snapURL-URL-Shortner/
-│
-├── 📁 client/                    # React Frontend
-│   ├── 📁 public/
-│   │   └── index.html
-│   ├── 📁 src/
-│   │   ├── 📁 components/
-│   │   │   ├── Navbar.jsx        # Navigation bar
-│   │   │   ├── UrlForm.jsx       # URL input form
-│   │   │   ├── UrlCard.jsx       # Short URL result card
-│   │   │   └── Analytics.jsx     # Analytics display
-│   │   ├── 📁 pages/
-│   │   │   ├── Home.jsx          # Home / shorten page
-│   │   │   └── Dashboard.jsx     # Analytics dashboard
-│   │   ├── 📁 styles/
-│   │   │   └── App.css           # Global styles
-│   │   ├── App.jsx               # Root component + Routes
-│   │   └── main.jsx              # React DOM entry point
-│   └── package.json
-│
-├── 📁 server/                    # Node.js + Express Backend
-│   ├── 📁 models/
-│   │   └── Url.js                # Mongoose URL schema
-│   ├── 📁 routes/
-│   │   └── urlRoutes.js          # API route handlers
-│   ├── 📁 controllers/
-│   │   └── urlController.js      # Business logic
-│   ├── 📁 middlewares/
-│   │   └── validateUrl.js        # URL validation middleware
-│   ├── server.js                 # Express app entry point
-│   └── package.json
-│
-├── .env                          # Environment variables
-├── .env.example                  # Env template
-├── .gitignore
-└── README.md
+
+| Layer | Stack | Role |
+| --- | --- | --- |
+| **Frontend** | React 19, Vite, Tailwind CSS v4, React Router 7 | UI, code-split routes, guest 5-link trial |
+| **Client Cache** | TanStack React Query 5 | Instant switching between Home, Dashboard, My Links, Details |
+| **Auth** | `@clerk/react`, `@clerk/express` | Edge sign-in, OAuth, stateless JWT verification |
+| **Backend** | Node.js, Express 4, `qrcode`, `ua-parser-js`, `bcryptjs` | Link rules, QR PNG generation, bot-filtered telemetry |
+| **Cache & Queue** | Redis (`ioredis`) + L1 `Map` fallback | Hot link cache (`5m` TTL) + async click batch queue |
+| **Database** | MongoDB Atlas (Mongoose) | `ShortUrl`, `ClickEvent`, and `User` collections |
+
+---
+
+## Workflows
+
+### 1. Fast Redirect & Redis Click Queue
+
+Redirects return `302` from cache without waiting on database writes. Visitor clicks queue in Redis and flush to MongoDB in batches every 5 seconds.
+
+```mermaid
+flowchart TD
+  REQ["GET /:slug"] --> CACHE{"In L1 Map or Redis?"}
+  CACHE -- Hit --> CHECK["Check Active / Expiry"]
+  CACHE -- Miss --> MONGO["Find in MongoDB ShortUrl"]
+  MONGO --> SAVE["Save to L1 + Redis (5m TTL)"]
+  SAVE --> CHECK
+
+  CHECK -- Password Needed --> HTML["Serve HTML Unlock Form"]
+  CHECK -- Expired / Paused --> GONE["410 Status Page"]
+  CHECK -- Valid --> BOT{"Preview Bot or Crawler?"}
+
+  BOT -- Yes --> REDIR["302 Redirect to Destination"]
+  BOT -- No --> MAX{"Has maxClicks Limit?"}
+
+  MAX -- Yes --> ATOMIC["Atomic MongoDB $inc + ClickEvent"]
+  ATOMIC --> REDIR
+
+  MAX -- No --> QUEUE["Push to Redis snapurl:click_queue"]
+  QUEUE --> REDIR
+  QUEUE -. "Worker every 5s (up to 200)" .-> BULK["Lua Pop -> ClickEvent.insertMany + ShortUrl.bulkWrite"]
 ```
 
 ---
 
-## 🔌 API Endpoints
+### 2. Guest Trial (5 Links) & Account Claiming
 
-| Method   | Endpoint                  | Description                   |
-| -------- | ------------------------- | ----------------------------- |
-| `POST`   | `/api/url/shorten`        | Create a new short URL        |
-| `GET`    | `/api/url/all`            | Get all shortened URLs        |
-| `GET`    | `/:shortId`               | Redirect to original URL      |
-| `GET`    | `/api/url/stats/:shortId` | Get analytics for a short URL |
-| `DELETE` | `/api/url/:shortId`       | Delete a short URL            |
+Guests can create up to 5 links immediately; signing in with Clerk moves those links and their clicks into their dashboard automatically.
 
-### 📦 Request / Response Example
+```mermaid
+sequenceDiagram
+  participant G as Browser (Guest)
+  participant C as Clerk Auth
+  participant S as Express API
+  participant M as MongoDB
 
-```json
-// POST /api/url/shorten
-// Request Body:
-{
-  "originalUrl": "https://www.example.com/very/long/url/that/needs/shortening",
-  "customAlias": "mylink"  // optional
-}
-
-// Response:
-{
-  "success": true,
-  "shortUrl": "http://localhost:5000/mylink",
-  "shortId": "mylink",
-  "originalUrl": "https://www.example.com/very/long/url/that/needs/shortening",
-  "clicks": 0,
-  "createdAt": "2024-01-15T10:30:00.000Z"
-}
+  G->>S: POST /api/short_url/create (1..5)
+  S->>M: Save ShortUrl + QR PNG
+  S-->>G: Return snapurl/slug (Cookie 1/5..5/5)
+  Note over G: At 5/5 links, UI prompts Sign Up
+  G->>C: Sign up / Sign in
+  C-->>G: Session JWT
+  G->>S: POST /api/short_url/claim (Bearer JWT + guest shortIds)
+  S->>M: Attach ShortUrl & ClickEvent to userId
+  S-->>G: Sync Dashboard & My Links
 ```
 
 ---
 
-## 🗄️ Database Schema
+## Key Features
 
-```javascript
-// Url Model (Mongoose)
-{
-  originalUrl: { type: String, required: true },
-  shortId:     { type: String, required: true, unique: true },
-  shortUrl:    { type: String, required: true },
-  clicks:      { type: Number, default: 0 },
-  createdAt:   { type: Date,   default: Date.now }
-}
+- **5-Link Guest Trial -> Auto-Claim:** Try 5 links without an account; claim them automatically on sign-up.
+- **Branded `snapurl/` Links:** Auto `nanoid` slugs or custom aliases (`2–40` chars), with self-loop & private IP blocking.
+- **Link Controls:** Optional `bcrypt` password prompt, expiration days (`1–3,650`, keeps analytics), `maxClicks` cap, **Pause / Activate**, and **Edit label**.
+- **QR & Telemetry:** Auto-generated PNG QR codes + bot-filtered device, browser, OS, referrer, and 14-day click charts.
+
+---
+
+## Project Layout
+
+```text
+├── vercel.json              # SPA routes + /:shortId -> Render edge proxy
+├── FRONTEND/
+│   ├── src/pages/           # Home, Features, HowItWorks, Dashboard, MyLinks, LinkDetails, Auth
+│   ├── src/components/      # CreateUrlForm, UrlResult, NavBar, Footer, Layout
+│   ├── src/context/         # Clerk + fallback auth bridge & guest link claimer
+│   └── src/utils/           # URL validation, snapurl/ formatter, guest quota storage
+└── BACKEND/
+    ├── app.js               # Express entry, CORS, Clerk middleware, health & worker startup
+    └── src/
+        ├── models/          # ShortUrl, ClickEvent, User
+        ├── services/        # redisQueue.js (L1 + Redis cache & Lua batch flusher)
+        ├── controller/      # short_url, auth, user controllers
+        └── routes/          # short_url (scoped rate limit), analytics, auth
 ```
 
 ---
 
-## 🚀 Getting Started
+## API Endpoints
 
-### Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-- 📦 **Node.js** v14 or higher — [Download](https://nodejs.org/)
-- 🍃 **MongoDB** local or [MongoDB Atlas](https://www.mongodb.com/atlas) cloud instance
-- 📝 **npm** or **yarn** package manager
-- 🔧 **Git** — [Download](https://git-scm.com/)
-
-### Installation
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/nikhilxagr/snapURL-URL-Shortner.git
-   cd snapURL-URL-Shortner
-   ```
-
-2. **Install server dependencies**
-
-   ```bash
-   cd server
-   npm install
-   ```
-
-3. **Install client dependencies**
-
-   ```bash
-   cd ../client
-   npm install
-   ```
-
-4. **Configure environment variables**
-
-   ```bash
-   # In the /server directory, create a .env file
-   cp .env.example .env
-   ```
-
-   ```env
-   # .env
-   PORT=5000
-   MONGODB_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/snapurl
-   BASE_URL=http://localhost:5000
-   CLIENT_URL=http://localhost:3000
-   ```
-
-5. **Run the backend server**
-
-   ```bash
-   cd server
-   npm run dev       # with nodemon (recommended)
-   # or
-   npm start         # without nodemon
-   ```
-
-6. **Run the React frontend**
-
-   ```bash
-   cd client
-   npm start
-   ```
-
-7. **Open your browser**
-
-   ```
-   Frontend → http://localhost:3000
-   Backend  → http://localhost:5000
-   ```
+| Method | Endpoint | Auth | Action |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Server, MongoDB, and Redis status |
+| `POST` | `/api/short_url/create` | Optional | Create short link (5 guest max) |
+| `POST` | `/api/short_url/claim` | Clerk JWT | Claim guest links after sign-in |
+| `GET` | `/api/short_url/my-urls` | Clerk JWT | Paginated user links + search |
+| `GET` | `/api/short_url/:id/stats` | Clerk JWT | Device, browser, OS, referrer stats |
+| `PATCH` | `/api/short_url/:id` | Clerk JWT | Update title, notes, or pause/activate |
+| `DELETE` | `/api/short_url/:id` | Clerk JWT | Soft-delete link + clear cache |
+| `GET` | `/api/analytics/dashboard` | Clerk JWT | Totals, top/recent links, 30-day series |
+| `GET` | `/:id` | Public | Cached redirect (or HTML password prompt) |
 
 ---
 
-## 💡 Usage
+## Quick Start
 
-1. 🌐 **Enter your long URL** in the input field on the Home page
-2. ✏️ **Customize** your short link alias (optional)
-3. 🎯 **Click "Shorten"** to generate your snapURL
-4. 📋 **Copy and share** your new short link instantly
-5. 📈 **Track analytics** — view click counts from your dashboard
+```bash
+git clone https://github.com/nikhilxagr/snapurl-URL-SHORTNER.git
+cd "snapurl-URL-SHORTNER"
+npm install --prefix BACKEND
+npm install --prefix FRONTEND
+```
 
----
+**`BACKEND/.env`**
 
-## 🎯 Features in Detail
+```env
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/
+REDIS_URL=rediss://default:<password>@<host>:6379   # optional (falls back to memory)
+APP_URL=http://localhost:3000
+FRONTEND_URL=http://localhost:5173
+CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+```
 
-### 🔗 URL Shortening Engine
+**`FRONTEND/.env`**
 
-- **ShortID / NanoID** based short code generation
-- Collision prevention and uniqueness validation
-- Support for custom aliases
-- Original URL validation before shortening
+```env
+VITE_API_URL=http://localhost:3000/api
+VITE_APP_URL=http://localhost:3000
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
+```
 
-### 📊 Analytics Dashboard
-
-- Real-time click count tracking
-- Total links created overview
-- Most clicked links leaderboard
-- Link creation timestamp
-
-### 🔐 Security Features
-
-- URL validation and sanitization middleware
-- Rate limiting protection (express-rate-limit)
-- CORS configured for allowed origins
-- Environment variable protection via dotenv
-- Malicious/invalid URL detection
-
----
-
-## 📸 Screenshots
-
-<div align="center">
-
-### Home Page
-
-![Home Page](https://via.placeholder.com/800x400/667eea/ffffff?text=snapURL+Home+Page)
-
-### Dashboard
-
-![Dashboard](https://via.placeholder.com/800x400/4ECDC4/ffffff?text=Analytics+Dashboard)
-
-</div>
-
----
-
-## 🗺️ Roadmap
-
-- [x] Basic URL shortening functionality
-- [x] MongoDB + Mongoose integration
-- [x] React Router DOM implementation
-- [x] REST API with Express.js
-- [x] Click analytics tracking
-- [ ] User authentication (JWT)
-- [ ] QR code generation per link
-- [ ] Public API for developers
-- [ ] Browser extension
-- [ ] Mobile app (React Native)
-
----
-
-## 🤝 Contributing
-
-Contributions are what make the open-source community such an amazing place to learn, inspire, and create! Any contributions you make are **greatly appreciated**. ❤️
-
-1. 🍴 Fork the Project
-2. 🌿 Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. ✍️ Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. 📤 Push to the Branch (`git push origin feature/AmazingFeature`)
-5. 🎉 Open a Pull Request
-
----
-
-## 📜 License
-
-Distributed under the **MIT License**. See `LICENSE` for more information.
-
----
-
-## 👨‍💻 About Me
-
-<div align="center">
-
-### Hi there! I'm Nikhil 👋
-
-I'm a passionate **Full-Stack Developer** who loves building cool MERN stack applications!  
-Check out my work and let's connect! 🚀
-
-</div>
-
----
-
-## 🌐 Connect With Me
-
-<div align="center">
-
-[![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nikhilxagr)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/nikhilxagr)
-[![Twitter](https://img.shields.io/badge/Twitter-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white)](https://twitter.com/nikhilxagr)
-[![Instagram](https://img.shields.io/badge/Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://instagram.com/nikhilxagr)
-[![Portfolio](https://img.shields.io/badge/Portfolio-FF5722?style=for-the-badge&logo=todoist&logoColor=white)](https://nikhilxagr.dev)
-[![Email](https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:nikhilxagr@gmail.com)
-[![Discord](https://img.shields.io/badge/Discord-7289DA?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/users/nikhilxagr)
-[![YouTube](https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtube.com/@nikhilxagr)
-[![Dev.to](https://img.shields.io/badge/dev.to-0A0A0A?style=for-the-badge&logo=devdotto&logoColor=white)](https://dev.to/nikhilxagr)
-
-</div>
-
----
-
-## 💖 Support
-
-If you like this project, please consider giving it a ⭐️! It helps me stay motivated to keep building awesome stuff!
-
-<div align="center">
-
-### Show some ❤️ by starring this repository!
-
-[![Star History Chart](https://api.star-history.com/svg?repos=nikhilxagr/snapURL-URL-Shortner&type=Date)](https://star-history.com/#nikhilxagr/snapURL-URL-Shortner&Date)
-
-</div>
-
----
-
-## 📊 Repository Stats
-
-<div align="center">
-
-![GitHub stars](https://img.shields.io/github/stars/nikhilxagr/snapURL-URL-Shortner?style=social)
-![GitHub forks](https://img.shields.io/github/forks/nikhilxagr/snapURL-URL-Shortner?style=social)
-![GitHub watchers](https://img.shields.io/github/watchers/nikhilxagr/snapURL-URL-Shortner?style=social)
-![GitHub issues](https://img.shields.io/github/issues/nikhilxagr/snapURL-URL-Shortner)
-![GitHub pull requests](https://img.shields.io/github/issues-pr/nikhilxagr/snapURL-URL-Shortner)
-![GitHub last commit](https://img.shields.io/github/last-commit/nikhilxagr/snapURL-URL-Shortner)
-![GitHub repo size](https://img.shields.io/github/repo-size/nikhilxagr/snapURL-URL-Shortner)
-
-</div>
+```bash
+# Run Backend (http://localhost:3000) & Frontend (http://localhost:5173)
+npm run dev --prefix BACKEND
+npm run dev --prefix FRONTEND
+```
 
 ---
 
 <div align="center">
 
-### 💡 "Short links, Big impact!" 💡
+[![GitHub Repo](https://img.shields.io/badge/Repository-snapurl--URL--SHORTNER-0f766e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER)
+[![GitHub Stars](https://img.shields.io/github/stars/nikhilxagr/snapurl-URL-SHORTNER?style=for-the-badge&color=f5b82e&logo=github&labelColor=133c37)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER/stargazers)
+[![Issues](https://img.shields.io/github/issues/nikhilxagr/snapurl-URL-SHORTNER?style=for-the-badge&color=14b8a6&labelColor=0f2422)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER/issues)
 
-**Made with ❤️ by [Nikhil](https://github.com/nikhilxagr)**
+**Built by [Nikhil Agrahari (@nikhilxagr)](https://github.com/nikhilxagr)**
 
-⭐ **Don't forget to star this repo if you found it useful!** ⭐
+![snapURL Footer](https://capsule-render.vercel.app/api?type=waving&color=0:f5b82e,50:0f766e,100:0f2422&height=130&section=footer&text=Short%20links%20with%20clear%20click%20tracking&fontSize=20&fontColor=ffffff&fontAlignY=68)
 
 </div>
-
----
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" alt="Rocket" width="50" height="50" />
-  <p><strong>Happy Shortening! 🚀</strong></p>
-</div>
-
-![Footer](https://capsule-render.vercel.app/api?type=waving&color=0:4ECDC4,50:764ba2,100:667eea&height=120&section=footer)
