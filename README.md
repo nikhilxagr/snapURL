@@ -148,8 +148,8 @@ sequenceDiagram
 ## Quick Start
 
 ```bash
-git clone https://github.com/nikhilxagr/snapurl-URL-SHORTNER.git
-cd "snapurl-URL-SHORTNER"
+git clone https://github.com/nikhilxagr/snapURL.git
+cd snapURL
 npm install --prefix BACKEND
 npm install --prefix FRONTEND
 ```
@@ -189,9 +189,9 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup a
 
 <div align="center">
 
-[![GitHub Repo](https://img.shields.io/badge/Repository-snapurl--URL--SHORTNER-0f766e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER)
-[![GitHub Stars](https://img.shields.io/github/stars/nikhilxagr/snapurl-URL-SHORTNER?style=for-the-badge&color=f5b82e&logo=github&labelColor=133c37)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER/stargazers)
-[![Issues](https://img.shields.io/github/issues/nikhilxagr/snapurl-URL-SHORTNER?style=for-the-badge&color=14b8a6&labelColor=0f2422)](https://github.com/nikhilxagr/snapurl-URL-SHORTNER/issues)
+[![GitHub Repo](https://img.shields.io/badge/Repository-snapURL-0f766e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nikhilxagr/snapURL)
+[![GitHub Stars](https://img.shields.io/github/stars/nikhilxagr/snapURL?style=for-the-badge&color=f5b82e&logo=github&labelColor=133c37)](https://github.com/nikhilxagr/snapURL/stargazers)
+[![Issues](https://img.shields.io/github/issues/nikhilxagr/snapURL?style=for-the-badge&color=14b8a6&labelColor=0f2422)](https://github.com/nikhilxagr/snapURL/issues)
 
 **Built by [Nikhil Agrahari (@nikhilxagr)](https://github.com/nikhilxagr)**
 
